@@ -10,13 +10,15 @@
    .routes.key: пока не менялись детали, их места, цепи падов, ручная разводка и
    CLASSES, трассировщик не запускается, медь накладывает kroute apply. --reroute -
    развести заново.
-3. Чистка хвостов, каждый излом -> дуга (радиус до R_FILLET), сшивка земли via,
-   затем kroute drc: дуги, из-за которых нарушен зазор, откатываются обратно в излом.
+3. Скругления новой меди (радиус до R_FILLET) и via в куски заливки, отрезанные
+   новыми дорожками, ставит сам kroute (fillet, stitch в kroute.toml) - с проверкой
+   зазоров, дуги и via тоже попадают в кэш. Здесь скругляется только ручная разводка
+   build.py; дуги, из-за которых kroute drc нашёл нарушение зазора, откатываются.
 
 kroute ищется как в pcbnew-заглушке: переменная KROUTE, иначе свежая сборка в
 репозитории kroute.
 """
-import hashlib, json, math, os, re, shutil, subprocess, sys, tempfile
+import hashlib, json, math, os, shutil, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcbnew
@@ -28,15 +30,21 @@ REROUTE = "--reroute" in sys.argv
 BASE = os.path.splitext(PCB)[0]
 ROUTES, KEY = BASE + ".routes.json", BASE + ".routes.key"
 R_FILLET = 1.0                              # мм, наибольший радиус скругления
-TIMEOUT = 120                               # с, бюджет kroute route
+TIMEOUT = 600                               # с, бюджет kroute route
 
 # Ширина дорожек по цепям для kroute, мм. Остальное - из netclass (0.2).
 CLASSES = {
-    "pwr": (0.5, ["VBAT", "VIN", "SW", "+5V_B"]),
-    "pwr4": (0.4, ["+5V", "VBUS", "+3V3", "GND"]),
+    "pwr": (0.5, ["SPK+", "SPK-"]),
+    "pwr4": (0.4, ["+5V", "EVBUS", "VBUS", "BUS5V", "+3V3E"]),
+    # земле и 3.3 В ядра заходить на выводы LQFP с шагом 0.5 - уже
+    "pwr3": (0.3, ["GND", "+3V3"]),
+    "can": (0.25, ["CANH", "CANL"]),
     # пады USB-C - 0.3 мм с шагом 0.5: дорожка 0.2 между ними не проходит
-    "usb": (0.15, ["USB_DP", "USB_DM", "CC1", "CC2"]),
+    "usb": (0.15, ["USB_DP", "USB_DM", "CC1", "CC2", "EUSB_DP", "EUSB_DM", "ECC1", "ECC2"]),
 }
+# Дифпары: две дорожки рядом с постоянным зазором (CAN шины - как в fcan_internal)
+PAIRS = [("CANH", "CANL", 0.25, 0.25), ("USB_DP", "USB_DM", 0.15, 0.15),
+         ("EUSB_DP", "EUSB_DM", 0.15, 0.15)]
 
 
 def kroute(*args):
@@ -49,11 +57,13 @@ def kroute(*args):
 
 
 def rules_toml():
-    """CLASSES -> правила kroute.toml."""
-    out = []
+    """CLASSES, PAIRS, скругления и сшивка -> kroute.toml."""
+    out = ["fillet = %g\nstitch = true\n" % R_FILLET]
     for _, (w, nets) in sorted(CLASSES.items()):
         for n in nets:
             out.append('[[net]]\nmatch = "%s"\nwidth = %g\n' % (n, w))
+    for p_, n_, w, g in PAIRS:
+        out.append('[[pair]]\np = "%s"\nn = "%s"\nwidth = %g\ngap = %g\n' % (p_, n_, w, g))
     return "\n".join(out)
 
 
@@ -62,8 +72,9 @@ def P(v):
 
 
 def fillet_all(board):
-    """Каждый излом из двух прямых отрезков (одна цепь, слой и ширина, без via и пада
-    в точке излома) -> дуга, касательная к обоим. Возвращает записи для отката."""
+    """Каждый излом ручной (заблокированной) разводки из двух прямых отрезков (одна цепь,
+    слой и ширина, без via и пада в точке излома) -> дуга, касательная к обоим. Новую
+    медь скругляет kroute. Возвращает записи для отката."""
     tracks = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK"]
     ends = {}
     for t in tracks:
@@ -73,7 +84,9 @@ def fillet_all(board):
     # точки, где к дорожке примыкает что-то ещё той же цепи (конец другой дорожки,
     # пад, via): дугу нельзя начинать дальше них, иначе примыкание повиснет в воздухе
     taps = {}
-    for t in tracks:
+    for t in board.GetTracks():                 # и концы дуг, поставленных kroute
+        if t.GetClass() == "PCB_VIA":
+            continue
         for pt in (t.GetStart(), t.GetEnd()):
             taps.setdefault((t.GetLayer(), t.GetNetCode()), []).append(P(pt))
     for fp in board.GetFootprints():
@@ -109,7 +122,7 @@ def fillet_all(board):
         if len(lst) != 2 or any(math.dist((tomm(x), tomm(y)), q) < 0.05 for q in blocked):
             continue
         (t1, e1), (t2, e2) = lst
-        if t1.GetWidth() != t2.GetWidth():
+        if t1.GetWidth() != t2.GetWidth() or not (t1.IsLocked() and t2.IsLocked()):
             continue
         c = (tomm(x), tomm(y))
         o1 = P(t1.GetEnd() if e1 == "s" else t1.GetStart())
@@ -151,7 +164,7 @@ def fillet_all(board):
         a.SetWidth(t1.GetWidth())
         a.SetLayer(layer)
         a.SetNetCode(net)
-        a.SetLocked(t1.IsLocked() and t2.IsLocked())
+        a.SetLocked(True)
         board.Add(a)
         recs.append({"arc": a.m_Uuid.AsString(), "c": c,
                      "t": [(t1.m_Uuid.AsString(), e1), (t2.m_Uuid.AsString(), e2)]})
@@ -163,7 +176,7 @@ def drc():
     return kroute("drc", PCB)
 
 
-# медь ближе зазора: по этим видам откатываются дуги и расширения
+# медь ближе зазора: по этим видам откатываются дуги
 CLEARANCE = ("clearance", "tracks_crossing", "shorting_items", "copper_edge_clearance",
              "hole_clearance", "solder_mask_bridge")
 # всё, что относится к трассировке (как ok в kroute drc)
@@ -171,218 +184,13 @@ ROUTING = CLEARANCE + ("hole_to_hole", "track_width", "via_diameter", "annular_w
                        "drill_out_of_range", "track_dangling", "via_dangling", "items_not_allowed")
 
 
-def drc_bad_items():
+def drc_bad_items(kinds=CLEARANCE):
     """uuid дорожек и via, у которых DRC нашёл нарушение зазора или пересечение."""
     bad = set()
     for v in drc().get("markers", []):
-        if v.get("type") in CLEARANCE:
+        if v.get("type") in kinds:
             bad.update(u for u in v.get("uuids", []) if u)
     return bad
-
-
-def on_axis(o, pt, tol=5000):
-    """Точка pt (нм) - на оси дорожки o: у концов, на отрезке или на дуге (допуск tol нм)."""
-    s, e = o.GetStart(), o.GetEnd()
-    if (s - pt).EuclideanNorm() <= tol or (e - pt).EuclideanNorm() <= tol:
-        return True
-    if o.GetClass() == "PCB_ARC":
-        c = o.GetCenter()
-        return abs((pt - c).EuclideanNorm() - o.GetRadius()) <= tol and o.HitTest(pt, 0)
-    dx, dy = e.x - s.x, e.y - s.y
-    l2 = float(dx * dx + dy * dy)
-    if l2 == 0:
-        return False
-    u = max(0.0, min(1.0, ((pt.x - s.x) * dx + (pt.y - s.y) * dy) / l2))
-    return math.hypot(s.x + u * dx - pt.x, s.y + u * dy - pt.y) <= tol
-
-
-def cleanup(board):
-    """Хвосты трассировки: via, к которым
-    дорожки подходят только с одного слоя, и тупиковые отрезки, ведущие в никуда. Земля
-    не трогается (её via сшивают заливки), ручная разводка - тоже (она заблокирована)."""
-    # помечаем и пересчитываем без помеченных, удаление - в самом конце
-    items = list(board.GetTracks())
-    pads = [p for fp in board.GetFootprints() for p in fp.Pads()]
-    kill = set()
-    while True:
-        tracks = [t for t in items if t.GetClass() != "PCB_VIA" and t.m_Uuid.AsString() not in kill]
-        vias = [t for t in items if t.GetClass() == "PCB_VIA" and t.m_Uuid.AsString() not in kill]
-        n0 = len(kill)
-        for v in vias:
-            if v.GetNetname() == "GND" or v.IsLocked() or v.m_Uuid.AsString() in kill:
-                continue
-            pos, r = v.GetPosition(), v.GetWidth(pcbnew.F_Cu) // 2
-            # дорожка у via концом или проходит через неё (kroute ставит via на линию)
-            lays = {t.GetLayer() for t in tracks if t.GetNetCode() == v.GetNetCode() and on_axis(t, pos, r)}
-            if len(lays) < 2 and not any(p.GetNetCode() == v.GetNetCode() and p.HitTest(pos) for p in pads):
-                kill.add(v.m_Uuid.AsString())
-        for t in tracks:
-            if t.IsLocked() or t.GetNetname() == "GND":
-                continue
-            me = t.m_Uuid.AsString()
-            for pt in (t.GetStart(), t.GetEnd()):
-                # соединён с дорожкой, если конец внутри её меди: kroute примыкает
-                # к дорожке сбоку (T) с точностью своей сетки, не точно на ось
-                ok = any(o.m_Uuid.AsString() != me and o.GetNetCode() == t.GetNetCode()
-                         and o.GetLayer() == t.GetLayer() and on_axis(o, pt, max(5000, o.GetWidth() // 2))
-                         for o in tracks) \
-                    or any(v.m_Uuid.AsString() not in kill and v.GetNetCode() == t.GetNetCode()
-                           and v.HitTest(pt) for v in vias) \
-                    or any(p.GetNetCode() == t.GetNetCode() and p.IsOnLayer(t.GetLayer()) and p.HitTest(pt)
-                           for p in pads)
-                if not ok:
-                    kill.add(me)
-                    break
-        if len(kill) == n0:
-            break
-    for k in [t for t in items if t.m_Uuid.AsString() in kill]:
-        board.Remove(k)
-    return len(kill)
-
-
-def unconnected_gnd_pads():
-    """(обозначение, номер) земляных падов, которые DRC считает несоединёнными."""
-    out = set()
-    for v in drc().get("markers", []):
-        if v.get("type") != "unconnected_items":
-            continue
-        for it in v.get("items", []):
-            m = re.match(r"Pad (\S+) \[GND\] of (\S+)", it)
-            if m:
-                out.add((m.group(2), m.group(1)))
-    return sorted(out)
-
-
-def stitch_pads(board, pads, inset=0.42):
-    """Каждому земляному паду из списка - via на основную заливку нижнего слоя и
-    короткая дорожка к ней. Место ищется по кругу вокруг пада: via - глубоко внутри
-    основной земли снизу и внутри земли сверху, дорожка от пада до via - вся внутри
-    верхней заливки (она и так отстоит от чужой меди на зазор), не в запретных зонах."""
-    fills = {}
-    for z in board.Zones():
-        if z.GetIsRuleArea() or z.GetNetname() != "GND":
-            continue
-        ly = z.GetLayer()
-        ps = z.GetFilledPolysList(ly)
-        fills.setdefault(ly, []).extend(ps.Outline(i) for i in range(ps.OutlineCount()))
-    keep = [z.Outline() for z in board.Zones() if z.GetIsRuleArea()]
-    mainb = max(fills[pcbnew.B_Cu], key=lambda c: c.Area())
-    top = fills[pcbnew.F_Cu]
-    ins = mm(inset)
-    net = board.FindNet("GND")
-    vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
-
-    def in_top(p, d):
-        return any(c.PointInside(p) and c.Distance(p, True) >= d for c in top)
-
-    added = 0
-    for ref, num in pads:
-        fp = board.FindFootprintByReference(ref)
-        pad = next((p for p in fp.Pads() if p.GetNumber() == num), None) if fp else None
-        if pad is None:
-            continue
-        c = pad.GetPosition()
-        r0 = max(pad.GetSize().x, pad.GetSize().y) / 2
-        best = None
-        for rr in (0.7, 0.9, 1.1, 1.4, 1.7, 2.0):
-            for k in range(24):
-                a = math.radians(15 * k)
-                p = pcbnew.VECTOR2I(int(c.x + (r0 + mm(rr)) * math.cos(a)), int(c.y + (r0 + mm(rr)) * math.sin(a)))
-                if not (mainb.PointInside(p) and mainb.Distance(p, True) >= ins and in_top(p, ins)):
-                    continue
-                if any(kz.Collide(p, mm(0.45)) for kz in keep):
-                    continue
-                if any((v.GetPosition() - p).EuclideanNorm() < mm(0.9) for v in vias):
-                    continue
-                # дорожка: от края пада до via - внутри верхней заливки
-                ok = True
-                for s in range(1, 11):
-                    q = pcbnew.VECTOR2I(int(c.x + (p.x - c.x) * s / 10), int(c.y + (p.y - c.y) * s / 10))
-                    if pad.HitTest(q):
-                        continue
-                    if not in_top(q, mm(0.12)):
-                        ok = False
-                        break
-                if ok:
-                    best = p
-                    break
-            if best is not None:
-                break
-        if best is None:
-            continue
-        t = pcbnew.PCB_TRACK(board)
-        t.SetStart(c)
-        t.SetEnd(best)
-        t.SetWidth(mm(0.2))
-        t.SetLayer(pcbnew.F_Cu)
-        t.SetNet(net)
-        board.Add(t)
-        v = pcbnew.PCB_VIA(board)
-        v.SetPosition(best)
-        v.SetWidth(mm(0.6))
-        v.SetDrill(mm(0.3))
-        v.SetNet(net)
-        board.Add(v)
-        vias.append(v)
-        added += 1
-    return added
-
-
-def stitch_gnd(board, inset=0.42, step=0.2):
-    """Куски земляной заливки, отрезанные дорожками от основной, - via на основную
-    заливку другого слоя. Место - внутри куска и внутри основной заливки с запасом inset
-    (заливка уже отстоит от чужой меди на 0.25, край via - ещё на 0.12 внутри), не в
-    запретных зонах. Основная заливка слоя - самый большой её кусок."""
-    fills = {}
-    for z in board.Zones():
-        if z.GetIsRuleArea() or z.GetNetname() != "GND":
-            continue
-        ly = z.GetLayer()
-        ps = z.GetFilledPolysList(ly)
-        fills.setdefault(ly, []).extend(ps.Outline(i) for i in range(ps.OutlineCount()))
-    keep = []
-    for z in board.Zones():
-        if z.GetIsRuleArea():
-            keep.append(z.Outline())
-    vias = [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
-    ins = mm(inset)
-    net = board.FindNet("GND")
-
-    def deep(chain, p):
-        return chain.PointInside(p) and chain.Distance(p, True) >= ins     # True - до контура
-
-    added = 0
-    for ly, other in ((pcbnew.F_Cu, pcbnew.B_Cu), (pcbnew.B_Cu, pcbnew.F_Cu)):
-        if ly not in fills or other not in fills:
-            continue
-        main_other = max(fills[other], key=lambda c: c.Area())
-        main_here = max(fills[ly], key=lambda c: c.Area())
-        for isl in fills[ly]:
-            if isl is main_here:
-                continue
-            bb = isl.BBox()
-            done = False
-            y = bb.GetTop()
-            while y <= bb.GetBottom() and not done:
-                x = bb.GetLeft()
-                while x <= bb.GetRight():
-                    p = pcbnew.VECTOR2I(int(x), int(y))
-                    if deep(isl, p) and deep(main_other, p) and \
-                            not any(k.Collide(p, mm(0.45)) for k in keep) and \
-                            all((v.GetPosition() - p).EuclideanNorm() > mm(0.9) for v in vias):
-                        v = pcbnew.PCB_VIA(board)
-                        v.SetPosition(p)
-                        v.SetWidth(mm(0.6))
-                        v.SetDrill(mm(0.3))
-                        v.SetNet(net)
-                        board.Add(v)
-                        vias.append(v)
-                        added += 1
-                        done = True
-                        break
-                    x += mm(step)
-                y += mm(step)
-    return added
 
 
 def revert(board, recs):
@@ -432,8 +240,8 @@ def board_key(b):
             o = z.Outline()
             rows.append("ka %s %s" % (z.GetLayerSet().FmtHex(),
                                       [(o.CVertex(i).x, o.CVertex(i).y) for i in range(o.TotalVertices())]))
-    rows.append(repr(sorted(CLASSES.items())))
-    rows.append("kroute t=%d" % TIMEOUT)
+    rows.append(repr(sorted(CLASSES.items())) + repr(PAIRS))
+    rows.append("kroute t=%d fillet=%g stitch" % (TIMEOUT, R_FILLET))
     return hashlib.sha256("\n".join(sorted(rows)).encode()).hexdigest()
 
 
@@ -457,7 +265,7 @@ def route(reroute):
             print("   %s: цепей %d, дорожек %d, via %d, %.1f с" % (r.get("status"), r.get("nets_routed", 0),
                   st.get("segments", 0), st.get("vias", 0), st.get("time_s", 0)))
             for u in r.get("unrouted", []):
-                print("   не разведено %s: %s" % (u.get("net"), u.get("reason")))
+                print("   не разведено %s: %s %s" % (u.get("net"), u.get("reason"), {k: v for k, v in u.items() if k not in ("net", "reason")}))
             for n in r.get("notes", []):
                 print("  ", n)
             if r.get("status") != "complete":
@@ -469,52 +277,14 @@ def route(reroute):
 
 
 def finish():
-    """После трассировки: сужения, хвосты, дуги, сшивка земли, откат дуг у нарушений."""
-    b = pcbnew.LoadBoard(PCB)
-    # дорожки уже 0.13 мм (сужение у узкого пада) - до 0.13: норма JLCPCB для
-    # двухслойки (от 0.127); где расширение съело зазор - вернуть исходную ширину
-    wide = {}
-    for t in b.GetTracks():
-        if t.GetClass() == "PCB_TRACK" and not t.IsLocked() and t.GetWidth() < mm(0.13):
-            wide[t.m_Uuid.AsString()] = t.GetWidth()
-            t.SetWidth(mm(0.13))
-    print("убрано хвостов: %d" % cleanup(b))
-    pcbnew.SaveBoard(PCB, b)
-    bad = drc_bad_items() & set(wide) if wide else set()
-    if bad:
-        b = pcbnew.LoadBoard(PCB)
-        for t in b.GetTracks():
-            if t.m_Uuid.AsString() in bad:
-                t.SetWidth(wide[t.m_Uuid.AsString()])
-        pcbnew.SaveBoard(PCB, b)
-        print("  сужения без расширения (не хватает зазора): %d" % len(bad))
-
-    # Ручная разводка заблокирована в build.py, трассировщик её не трогал - скругляем всё.
+    """После трассировки: дуги на ручной разводке, откат тех, что нарушают зазор
+    или попали в запретную зону."""
     b = pcbnew.LoadBoard(PCB)
     recs = fillet_all(b)
-    print("скруглено изломов: %d" % len(recs))
+    print("скруглено изломов ручной разводки: %d" % len(recs))
     pcbnew.SaveBoard(PCB, b)
-    fill_zones(PCB)
-    b = pcbnew.LoadBoard(PCB)
-    n = stitch_gnd(b)
-    if n:
-        print("сшивка земли: via %d" % n)
-        pcbnew.SaveBoard(PCB, b)
-        fill_zones(PCB)
-    # земляные пады, оставшиеся без связи (заливка к ним не подошла) - своя via рядом
-    for _ in range(3):
-        lost = unconnected_gnd_pads()
-        if not lost:
-            break
-        b = pcbnew.LoadBoard(PCB)
-        n = stitch_pads(b, lost)
-        print("via у земляных падов без связи: %d из %d" % (n, len(lost)))
-        if not n:
-            break
-        pcbnew.SaveBoard(PCB, b)
-        fill_zones(PCB)
     for _ in range(4):
-        bad = drc_bad_items()
+        bad = drc_bad_items(CLEARANCE + ("items_not_allowed",))
         back = [r for r in recs if r["arc"] in bad or any(u in bad for u, _ in r["t"])]
         if not back:
             break
@@ -523,15 +293,6 @@ def finish():
         pcbnew.SaveBoard(PCB, b)
         recs = [r for r in recs if r not in back]
         print("  откат скруглений у нарушений зазора: %d" % len(back))
-        fill_zones(PCB)
-    print("дуг на плате: %d" % len(recs))
-    # после скруглений и откатов могут остаться огрызки отрезков в сотые доли мм,
-    # повисшие одним концом - та же чистка хвостов ещё раз
-    b = pcbnew.LoadBoard(PCB)
-    n = cleanup(b)
-    if n:
-        print("убрано хвостов: %d" % n)
-        pcbnew.SaveBoard(PCB, b)
     fill_zones(PCB)
 
 

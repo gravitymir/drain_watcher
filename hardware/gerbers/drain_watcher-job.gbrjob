@@ -56,12 +56,12 @@
       "Revision": "rev?"
     },
     "Size": {
-      "X": 52.0,
-      "Y": 45.8
+      "X": 50.0,
+      "Y": 90.0
     }
   },
   "Header": {
-    "CreationDate": "2026-11-25T21:25:47+00:00",
+    "CreationDate": "2026-11-30T22:19:37+00:00",
     "GenerationSoftware": {
       "Application": "kplot",
       "Vendor": "kroute",

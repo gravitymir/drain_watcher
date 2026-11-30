@@ -6,9 +6,9 @@
 	(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 	(tags "capacitor")
 	(property "Reference" "REF**"
-		(at 0.01 -1.46 180)
+		(at 0.195 -1.47 180)
 		(layer "F.SilkS")
-		(uuid "8f088f19-4adb-4464-b6d4-1828675fd46f")
+		(uuid "4165c668-2286-47b4-a758-c2eafbe7d475")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -20,7 +20,7 @@
 		(at 0 1.43 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "d774470a-53a7-4b6d-b282-14c3fcdae5ee")
+		(uuid "f2849383-c1b9-4081-9a32-6117119e3e31")
 		(effects
 			(font
 				(size 1 1)
@@ -32,7 +32,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "cc031e83-941d-431e-9540-1294aede1370")
+		(uuid "c15d5161-833f-4c4d-94dd-5601cbcfea21")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -43,7 +43,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "b8f7334a-e084-4560-813a-e2829c9f9a2f")
+		(uuid "0ebb73df-a2b4-49f2-a0b7-06abb4ad6d99")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -54,7 +54,7 @@
 		(at 0 0 0)
 		(layer "F.SilkS")
 		(hide yes)
-		(uuid "dfaecba3-fc77-4cd2-a3c7-84fe611a031b")
+		(uuid "d5fd52d6-f917-4b58-ac01-4cacb23921cd")
 		(effects
 			(font
 				(size 1 1)
@@ -72,7 +72,7 @@
 			(type solid)
 		)
 		(layer "F.SilkS")
-		(uuid "b7517d0b-6b0b-4de6-9483-e3aa51d7c64f")
+		(uuid "670129df-d607-48d5-a336-16030ad6956d")
 	)
 	(fp_line
 		(start -0.14058 0.51)
@@ -82,7 +82,7 @@
 			(type solid)
 		)
 		(layer "F.SilkS")
-		(uuid "7dc01b54-10d1-4ecf-9efd-c08266065fc6")
+		(uuid "85db26d4-794d-40e6-917f-609cdadea6a7")
 	)
 	(fp_rect
 		(start -1.48 -0.73)
@@ -93,7 +93,7 @@
 		)
 		(fill no)
 		(layer "F.CrtYd")
-		(uuid "7e9e6675-58bf-4408-a635-479d473e30a4")
+		(uuid "24167fa2-f59c-472c-b47a-a1c042fe79ce")
 	)
 	(fp_rect
 		(start -0.8 -0.4)
@@ -104,12 +104,12 @@
 		)
 		(fill no)
 		(layer "F.Fab")
-		(uuid "44580d56-3f1c-4b4b-98fc-75a27ae647cf")
+		(uuid "f8cba05b-7a40-4371-a2ce-6047091d8351")
 	)
 	(fp_text user "${REFERENCE}"
 		(at 0 0 0)
 		(layer "F.Fab")
-		(uuid "e4e6b5b3-dac6-407c-abe8-84ab20e8353a")
+		(uuid "7ae639b8-d1bc-4b45-a793-3912c9d71367")
 		(effects
 			(font
 				(size 0.4 0.4)
@@ -122,14 +122,14 @@
 		(size 0.9 0.95)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
-		(uuid "12a4a696-49bc-4384-82fe-7cf0a74d1b4b")
+		(uuid "082b4106-feb4-4ed1-bff5-fd0056b605e4")
 	)
 	(pad "2" smd roundrect
 		(at 0.775 0)
 		(size 0.9 0.95)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
-		(uuid "addc5f66-0f9c-4fed-9020-89148c57bf72")
+		(uuid "ddec3509-2c4f-47b6-b811-cf01932a0da1")
 	)
 	(embedded_fonts no)
 	(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0603_1608Metric.step"

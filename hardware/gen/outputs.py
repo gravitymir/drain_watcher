@@ -19,6 +19,8 @@ tht = {}
 # Разъёмы, которые завод впаивает сам (выводные, тариф Standard PCBA): футпринт -> деталь.
 # Номер LCSC - в LCSC_ANY: без него JLCPCB считает деталь не выбранной и не ставит.
 CONN_FP = {
+    "JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal": "S2B-PH-K-S",
+    "JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal": "S3B-PH-K-S",
     "JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal": "S4B-PH-K-S",
     "JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal": "S5B-PH-K-S",
 }
@@ -53,6 +55,19 @@ LCSC = {
     ("10R", "R_0603_1608Metric"): "C22859",      # Uniroyal 0603WAF100JT5E
     ("10k", "R_1206_3216Metric"): "C17902",      # Uniroyal 1206W4F1002T5E, 200 В
     ("22uF", "C_0805_2012Metric"): "C45783",     # Samsung CL21A226MAQNNNE, 25 В
+    # ядро шины - номера как у Volt-Node (fcan_internal/lib/gen/outputs.py, проверены заказом)
+    ("100nF", "C_0402_1005Metric"): "C1525",     # Samsung CL05B104KO5NNNC, 16 В
+    ("1uF", "C_0402_1005Metric"): "C52923",      # Samsung CL05A105KA5NQNC, 25 В, X5R
+    ("33pF", "C_0402_1005Metric"): "C1562",      # FH 0402CG330J500NT, 50 В, C0G
+    ("100pF", "C_0402_1005Metric"): "C1546",     # FH 0402CG101J500NT, 50 В, C0G
+    ("4.7uF", "C_0805_2012Metric"): "C1779",     # Samsung CL21A475KAQNNNE, 25 В
+    ("10k", "R_0402_1005Metric"): "C25744",      # Uniroyal 0402WGF1002TCE, 1%
+    ("1k", "R_0402_1005Metric"): "C11702",       # Uniroyal 0402WGF1001TCE, 1%
+    ("5.1k", "R_0402_1005Metric"): "C25905",     # Uniroyal 0402WGF5101TCE, 1%
+    ("220R", "R_0402_1005Metric"): "C25091",     # Uniroyal 0402WGF2200TCE, 1%
+    ("120R", "R_0603_1608Metric"): "C22787",     # Uniroyal 0603WAF1200T5E, 1% - терминатор CAN
+    ("SS34", "D_SMA"): "C8678",                  # MDD SS34, 3 А 40 В, Basic - диодное ИЛИ 5V
+    ("LED yellow", "LED_0805_2012Metric"): "C2296",  # KENTO KT-0805Y, жёлтый, Basic
 }
 ALT = {
     "ESP32-S3-WROOM-1-N8R2": "подойдёт ESP32-S3-WROOM-1-N8 (C2913198); N16R8 - нет: восьмибитная PSRAM занимает IO35-IO37",
@@ -73,6 +88,8 @@ LCSC_ANY = {
     "AO3400A": "C20917",      # N-MOSFET SOT-23, Basic
     "1N4148WS": "C2128",      # SOD-323, Basic
     "USB-C": "C165948",
+    "S2B-PH-K-S": "C173752",  # JST PH 2.0, 2 конт., боковой (S2B-PH-K-S(LF)(SN)), Extended
+    "S3B-PH-K-S": "C157929",  # JST PH 2.0, 3 конт., боковой (S3B-PH-K-S(LF)(SN))
     "S4B-PH-K-S": "C157926",  # JST PH 2.0, 4 конт., боковой (S4B-PH-K-S(LF)(SN))
     "S5B-PH-K-S": "C157923",  # JST PH 2.0, 5 конт., боковой (S5B-PH-K-S(LF)(SN))
     "SMF24CA": "C3035829",  # PAKER, двунаправленный, SOD-123FL
@@ -80,6 +97,15 @@ LCSC_ANY = {
     # XKB TS-1187A-B-A-B: корпус 5.1x5.1
     "BOOT": "C318884",
     "RESET": "C318884",
+    "BOOT/RESET": "C318884",
+    # ядро шины (как у Volt-Node) и усилитель (как у Voice-Unit)
+    "STM32G0B1CBT6": "C2847904",  # LQFP-48 7x7, 2x FDCAN
+    "TCAN332G": "C2671083",       # TI TCAN332GDCNT, SOT-23-8, CAN FD 5 Мбит/с
+    "AP2210K-3.3": "C176959",     # SOT-23-5, 300 мА
+    "USBLC6-2SC6": "C7519",       # ST, SOT-23-6, ESD-защита USB
+    "XL-1615RGBC": "C965840",     # Xinglight XL-1615RGBC-RF, RGB 1.6x1.5, общий анод
+    "8MHz": "C115962",            # YXC X50328MSB2GI, SMD-5032 2 пада, CL 20 пФ
+    "MAX98357A": "C910544",       # Analog Devices MAX98357AETE+T, TQFN-16 3x3
 }
 with open(os.path.join(out, "BOM.csv"), "w", newline="") as f:
     w = csv.writer(f)

@@ -1,0 +1,22 @@
+(footprint "Shunt_Sense_D5.0mm"
+	(version 20241229)
+	(generator "pcbnew")
+	(layer "F.Cu")
+	(descr "Contact to a shunt sense post (M4, 3.8-4 mm): plated hole 5.0 mm, copper 7.0 mm on both sides, unmasked. Hole is 1.0-1.2 mm larger than the screw so one board fits shunts with sense posts 39.6...42.0 mm apart. Courtyard - screw head with washer")
+	(tags "shunt kelvin sense M4")
+	(property "Reference" "REF**"
+		(at 0 -5.2 0)
+		(layer "F.SilkS")
+		(effects (font (size 0.8 0.8) (thickness 0.15)))
+	)
+	(property "Value" "Shunt_Sense_D5.0mm"
+		(at 0 5.2 0)
+		(layer "F.Fab")
+		(effects (font (size 0.8 0.8) (thickness 0.15)))
+	)
+	(attr exclude_from_pos_files exclude_from_bom)
+	(fp_circle (center 0 0) (end 4.5 0) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))
+	(fp_circle (center 0 0) (end 4.5 0) (stroke (width 0.05) (type solid)) (fill no) (layer "B.CrtYd"))
+	(fp_circle (center 0 0) (end 3.5 0) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Fab"))
+	(pad "1" thru_hole circle (at 0 0) (size 7 7) (drill 5) (layers "*.Cu" "*.Mask"))
+)

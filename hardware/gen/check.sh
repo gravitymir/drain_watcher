@@ -9,7 +9,7 @@ KR="${KROUTE_DIR:-$(cd ../../autorouter 2>/dev/null && pwd)}"
 export PYTHONPATH="$KR/python" PYTHONUTF8=1
 PY="${PYTHON:-python}"
 NAME=drain_watcher
-"$PY" gen/build.py .
+"$PY" gen/build.py . || { echo "build.py упал - проверки не запускаются"; exit 1; }
 "$PY" gen/route.py "$NAME.kicad_pcb"
 "$PY" "$KR/python/kroute_check.py" "$NAME.kicad_pcb"
 "$PY" gen/drc.py "$NAME.kicad_pcb"

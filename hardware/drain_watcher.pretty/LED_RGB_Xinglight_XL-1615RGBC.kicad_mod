@@ -1,0 +1,132 @@
+(footprint "LED_RGB_Xinglight_XL-1615RGBC"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "RGB LED 1.6x1.5 mm, common anode, Xinglight XL-1615RGBC-RF (LCSC C965840). Pads from the JLCEDA/EasyEDA official library (https://lceda.cn/, https://easyeda.com): 1 R-, 2 COM+, 3 B-, 4 G-")
+	(tags "LED RGB 1615 common anode")
+	(property "Reference" "REF**"
+		(at -2.04 0.045 270)
+		(layer "F.SilkS")
+		(uuid "6da30eaa-3759-41fd-84de-68050603f252")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "LED_RGB_Xinglight_XL-1615RGBC"
+		(at 0 1.6 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4b592c02-c739-48f6-9249-ae1fc27d0ef0")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "12f5869a-de89-4ce6-92d2-ccaa4f17c8cc")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ca5ed54e-cee9-4c4e-b86f-060f0069b8ae")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.25 -1)
+		(end 0.25 -1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "9857f7f4-20ff-4e03-a35f-fc910fb4c74a")
+	)
+	(fp_line
+		(start -0.25 1)
+		(end 0.25 1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "50ab60f5-4760-4b20-a343-5dbc9ccc9d1c")
+	)
+	(fp_line
+		(start 1.4 0.05)
+		(end 1.4 0.75)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "0cf888c2-20d7-4d4a-812e-a9b072805bbe")
+	)
+	(fp_rect
+		(start -1.4 -1)
+		(end 1.4 1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "d89155c3-a747-4395-b758-65087457f610")
+	)
+	(fp_rect
+		(start -0.8 -0.75)
+		(end 0.8 0.75)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "b8c4a800-4d30-4b24-9aea-77fca81246ab")
+	)
+	(pad "1" smd rect
+		(at 0.75 0.425)
+		(size 0.8 0.65)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "630ae406-6aa3-4581-959b-8cc5ebb551bd")
+	)
+	(pad "2" smd rect
+		(at 0.75 -0.425)
+		(size 0.8 0.65)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "d668eeb5-08ee-4f6e-ad25-b6e662324aec")
+	)
+	(pad "3" smd rect
+		(at -0.75 -0.425)
+		(size 0.8 0.65)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "daab06d0-d841-401d-9ea3-3636870b82b6")
+	)
+	(pad "4" smd rect
+		(at -0.75 0.425)
+		(size 0.8 0.65)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "818ba179-fbb0-47bb-b31d-af59c5dba227")
+	)
+	(embedded_fonts no)
+)

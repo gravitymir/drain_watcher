@@ -1,7 +1,7 @@
 M48
-; DRILL file kroute (kplot 0.1.0) date 2026-11-25T21:25:47
+; DRILL file kroute (kplot 0.1.0) date 2026-11-30T22:19:38
 ; FORMAT={-:-/ absolute / metric / decimal}
-; #@! TF.CreationDate,2026-11-25T21:25:47+00:00
+; #@! TF.CreationDate,2026-11-30T22:19:38+00:00
 ; #@! TF.GenerationSoftware,kroute,kplot,0.1.0
 ; #@! TF.FileFunction,NonPlated,1,2,NPTH
 FMAT,2
@@ -10,12 +10,19 @@ METRIC
 T1C0.500
 ; #@! TA.AperFunction,NonPlated,NPTH,ComponentDrill
 T2C0.650
+; #@! TA.AperFunction,NonPlated,NPTH,ComponentDrill
+T3C5.000
 %
 G90
 G05
 T1
-X137.347Y-114.57
+X139.5Y-114.21
+X139.5Y-170.21
 T2
-X125.51Y-139.0
-X131.29Y-139.0
+X103.76Y-106.79
+X103.76Y-183.21
+X109.54Y-106.79
+X109.54Y-183.21
+T3
+X130.9Y-145.0
 M30

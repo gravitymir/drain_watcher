@@ -1,28 +1,45 @@
 Comment,Designator,Footprint,LCSC Part #,Qty,Note
 MLT-5020,BZ1,drain_watcher:Buzzer_MLT-5020,C94598,1,проверить наличие на складе
-100nF,"C1,C2,C3,C4,C5,C6,C7",drain_watcher:C_0603_1608Metric,C14663,7,проверить наличие на складе
-1uF,C13,drain_watcher:C_0603_1608Metric,C15849,1,проверить наличие на складе
-10uF,"C10,C8,C9",drain_watcher:C_0805_2012Metric,C15850,3,проверить наличие на складе
-22uF,"C11,C12",drain_watcher:C_0805_2012Metric,C45783,2,проверить наличие на складе
-B5819W,"D4,D5,D6",drain_watcher:D_SOD-123,C8598,3,проверить наличие на складе; любой Шоттки 40 В 1 А в SOD-123 (SS14 в SMA не встанет)
-SMF24A,"D2,D3",drain_watcher:D_SOD-123F,C3035828,2,проверить наличие на складе
+100nF,"C10,C14,C6,C8",drain_watcher:C_0402_1005Metric,C1525,4,проверить наличие на складе
+100pF,C15,drain_watcher:C_0402_1005Metric,C1546,1,проверить наличие на складе
+33pF,"C4,C5",drain_watcher:C_0402_1005Metric,C1562,2,проверить наличие на складе
+1uF,"C11,C13",drain_watcher:C_0402_1005Metric,C52923,2,проверить наличие на складе
+100nF,"C1,C16,C17,C18,C27,C28,C3",drain_watcher:C_0603_1608Metric,C14663,7,проверить наличие на складе
+1uF,"C12,C25,C7",drain_watcher:C_0603_1608Metric,C15849,3,проверить наличие на складе
+10uF,"C20,C21,C26",drain_watcher:C_0805_2012Metric,C15850,3,проверить наличие на складе
+4.7uF,C9,drain_watcher:C_0805_2012Metric,C1779,1,проверить наличие на складе
+8MHz,Y1,drain_watcher:Crystal_SMD_5032-2Pin_5.0x3.2mm,C115962,1,проверить наличие на складе
+SS34,"D3,D4",drain_watcher:D_SMA,C8678,2,проверить наличие на складе
+B5819W,D7,drain_watcher:D_SOD-123,C8598,1,проверить наличие на складе; любой Шоттки 40 В 1 А в SOD-123 (SS14 в SMA не встанет)
+SMF24A,D2,drain_watcher:D_SOD-123F,C3035828,1,проверить наличие на складе
 SMF24CA,D1,drain_watcher:D_SOD-123F_Bidirectional,C3035829,1,проверить наличие на складе
-1N4148WS,D7,drain_watcher:D_SOD-323,C2128,1,проверить наличие на складе
-ESP32-S3-WROOM-1-N8R2,U1,drain_watcher:ESP32-S3-WROOM-1,C2913204,1,проверить наличие на складе; подойдёт ESP32-S3-WROOM-1-N8 (C2913198); N16R8 - нет: восьмибитная PSRAM занимает IO35-IO37
-ICS-43434,MK1,drain_watcher:InvenSense_ICS-43434-6_3.5x2.65mm,C5656610,1,"проверить наличие на складе; снят с производства (EOL), склад мал - проверить; иначе не ставить и паять вручную"
-S4B-PH-K-S,"J3,J4,J5",drain_watcher:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal,C157926,3,проверить наличие на складе
-S5B-PH-K-S,J6,drain_watcher:JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal,C157923,1,проверить наличие на складе
-XL-2020RGBC-WS2812B,D8,drain_watcher:LED_XL-2020RGBC,C5349955,1,проверить наличие на складе
-4.7uH,L1,drain_watcher:L_Sunlord_SWPA4030S,C57269,1,проверить наличие на складе
-INA228AIDGSR,U2,drain_watcher:MSOP-10_3x3mm_P0.5mm,C2887910,1,проверить наличие на складе
+1N4148WS,D10,drain_watcher:D_SOD-323,C2128,1,проверить наличие на складе
+ESP32-S3-WROOM-1-N8R2,U4,drain_watcher:ESP32-S3-WROOM-1,C2913204,1,проверить наличие на складе; подойдёт ESP32-S3-WROOM-1-N8 (C2913198); N16R8 - нет: восьмибитная PSRAM занимает IO35-IO37
+ICS-43434,"MK1,MK2",drain_watcher:InvenSense_ICS-43434-6_3.5x2.65mm,C5656610,2,"проверить наличие на складе; снят с производства (EOL), склад мал - проверить; иначе не ставить и паять вручную"
+S2B-PH-K-S,"J12,J13",drain_watcher:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal,C173752,2,проверить наличие на складе
+S4B-PH-K-S,"J1,J10,J2,J8,J9",drain_watcher:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal,C157926,5,проверить наличие на складе
+LED yellow,D6,drain_watcher:LED_0805_2012Metric,C2296,1,проверить наличие на складе
+XL-1615RGBC,"D11,D5",drain_watcher:LED_RGB_Xinglight_XL-1615RGBC,C965840,2,проверить наличие на складе
+STM32G0B1CBT6,U1,drain_watcher:LQFP-48_7x7mm_P0.5mm,C2847904,1,проверить наличие на складе
+INA228AIDGSR,U8,drain_watcher:MSOP-10_3x3mm_P0.5mm,C2887910,1,проверить наличие на складе
+DEBUG,J5,drain_watcher:PinHeader_1x07_P2.54mm_Vertical,,1,"выводная: в SMT-монтаж не идёт, паяется отдельно"
+1k,"R12,R15,R25",drain_watcher:R_0402_1005Metric,C11702,3,проверить наличие на складе
+220R,"R13,R14,R26,R27",drain_watcher:R_0402_1005Metric,C25091,4,проверить наличие на складе
+10k,R11,drain_watcher:R_0402_1005Metric,C25744,1,проверить наличие на складе
+5.1k,"R10,R9",drain_watcher:R_0402_1005Metric,C25905,2,проверить наличие на складе
+1k,"R22,R23",drain_watcher:R_0603_1608Metric,C21190,2,проверить наличие на складе
+120R,R8,drain_watcher:R_0603_1608Metric,C22787,1,проверить наличие на складе
 10R,"R1,R2",drain_watcher:R_0603_1608Metric,C22859,2,проверить наличие на складе
 4.7k,"R3,R4,R5,R6",drain_watcher:R_0603_1608Metric,C23162,4,проверить наличие на складе
-5.1k,"R7,R8",drain_watcher:R_0603_1608Metric,C23186,2,проверить наличие на складе
-100k,R12,drain_watcher:R_0603_1608Metric,C25803,1,проверить наличие на складе
-10k,"R10,R11",drain_watcher:R_0603_1608Metric,C25804,2,проверить наличие на складе
-10k,R9,drain_watcher:R_1206_3216Metric,C17902,1,проверить наличие на складе
-AO3400A,Q1,drain_watcher:SOT-23,C20917,1,проверить наличие на складе
-TLV75733PDBVR,U4,drain_watcher:SOT-23-5,C485517,1,проверить наличие на складе
-BOOT/RESET,"SW1,SW2",drain_watcher:SW_Push_1P1T_XKB_TS-1187A,C318884,2,проверить наличие на складе
-AP63205WU-7,U3,drain_watcher:TSOT-23-6,C2071056,1,проверить наличие на складе
-USB-C,J1,drain_watcher:USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,1,проверить наличие на складе
+5.1k,"R19,R7",drain_watcher:R_0603_1608Metric,C23186,2,проверить наличие на складе
+100k,"R17,R18",drain_watcher:R_0603_1608Metric,C25803,2,проверить наличие на складе
+10k,"R16,R21,R24",drain_watcher:R_0603_1608Metric,C25804,3,проверить наличие на складе
+10k,R20,drain_watcher:R_1206_3216Metric,C17902,1,проверить наличие на складе
+AO3400A,"Q1,Q2",drain_watcher:SOT-23,C20917,2,проверить наличие на складе
+AP2210K-3.3,U3,drain_watcher:SOT-23-5,C176959,1,проверить наличие на складе
+TLV75733PDBVR,U7,drain_watcher:SOT-23-5,C485517,1,проверить наличие на складе
+USBLC6-2SC6,U5,drain_watcher:SOT-23-6,C7519,1,проверить наличие на складе
+TCAN332G,U2,drain_watcher:SOT-23-8,C2671083,1,проверить наличие на складе
+BOOT/RESET,"SW1,SW2,SW3,SW4",drain_watcher:SW_SPST_SKQG_WithoutStem,C318884,4,проверить наличие на складе
+MAX98357A,U9,drain_watcher:TQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm,C910544,1,проверить наличие на складе
+USB-C,"J3,J4",drain_watcher:USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,2,проверить наличие на складе

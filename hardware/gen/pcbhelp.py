@@ -10,6 +10,9 @@ kicadenv.quiet()
 import pcbnew
 
 FPDIR = kicadenv.FPDIR
+# Каталоги с другими библиотеками футпринтов (*.pretty), если библиотеки нет ни в
+# KiCad, ни в gen/fp: build.py дописывает сюда библиотеку ядра fcan_internal.
+EXTRA_FPDIRS = []
 
 
 def mm(v):
@@ -57,6 +60,9 @@ class Builder:
         local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fp", lib + ".pretty")
         if not os.path.isdir(libdir) and os.path.isdir(local):
             libdir = local                  # свои футпринты проекта (gen/fp/*.pretty)
+        for d in EXTRA_FPDIRS:              # чужие проектные библиотеки (ядро fcan_internal)
+            if not os.path.isdir(libdir) and os.path.isdir(os.path.join(d, lib + ".pretty")):
+                libdir = os.path.join(d, lib + ".pretty")
         fp = pcbnew.FootprintLoad(libdir, name)
         if fp is None:
             raise KeyError("%s:%s" % (lib, name))
