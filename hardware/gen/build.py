@@ -31,6 +31,7 @@ sys.path.insert(0, HERE)
 FCAN = os.environ.get("FCAN_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "fcan_internal"))
 sys.path.append(os.path.join(FCAN, "lib", "gen"))
 import kicadenv
+kicadenv.stable_uuids("drain_watcher/build")   # одинаковые uuid при каждой сборке
 import pcbnew
 import pcbhelp
 from pcbhelp import Builder, mm, tomm

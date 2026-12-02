@@ -9,6 +9,7 @@
 """
 import glob
 import math
+import re
 import os
 import shutil
 import subprocess
@@ -98,6 +99,28 @@ def jlc_cpl(path):
         print("CPL поправлен под JLCPCB: %s" % ", ".join(fixed))
 
 
+# Отметки времени в выходных файлах: от выгрузки к выгрузке меняются только они. Если файл
+# отличается от прежнего лишь ими - остаётся прежний (git не видит "изменений" без изменений).
+_STAMP = re.compile(rb"(CreationDate[^\r\n]*|Created by[^\r\n]*|DRILL file[^\r\n]*"
+                    rb"|/(?:CreationDate|ModDate) *\([^)]*\)|/ID *\[[^\]]*\])")
+
+
+def _snapshot(paths):
+    return {p: open(p, "rb").read() for p in paths if os.path.exists(p)}
+
+
+def _keep_if_only_stamps(old):
+    """Вернуть прежнее содержимое файлам, у которых новое отличается только отметками времени."""
+    kept = 0
+    for p, data in old.items():
+        if os.path.exists(p):
+            new = open(p, "rb").read()
+            if new != data and _STAMP.sub(b"", new) == _STAMP.sub(b"", data):
+                open(p, "wb").write(data)
+                kept += 1
+    return kept
+
+
 def main(out):
     out = os.path.abspath(out)
     name = "drain_watcher"
@@ -107,17 +130,23 @@ def main(out):
     if not os.path.exists(pcb):
         raise SystemExit("нет платы: %s" % pcb)
 
+    pdfs = [os.path.join(out, f) for f in ("top.pdf", "bot.pdf", "sch.pdf")]
+    old = _snapshot(glob.glob(os.path.join(gerb, "*")) + pdfs)
     shutil.rmtree(gerb, ignore_errors=True)
     os.makedirs(gerb, exist_ok=True)
     run("pcb", "export", "gerbers", "--layers", LAYERS, "-o", gerb, pcb)
     run("pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
         "--excellon-units", "mm", "-o", gerb, pcb)
     print("гербера:", len(os.listdir(gerb)), "файлов")
+    _keep_if_only_stamps(old)
 
+    # архив - одинаковый при одинаковых файлах: порядок по имени, дата внутри постоянная
     zpath = os.path.join(out, name + "_gerbers.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(os.listdir(gerb)):
-            z.write(os.path.join(gerb, f), f)
+            zi = zipfile.ZipInfo(f, date_time=(2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(zi, open(os.path.join(gerb, f), "rb").read())
     print("архив:", os.path.basename(zpath))
 
     pos = os.path.join(out, "pos.csv")
@@ -130,6 +159,7 @@ def main(out):
         "-o", os.path.join(out, "bot.pdf"), pcb)
     if os.path.exists(sch):
         run("sch", "export", "pdf", "-o", os.path.join(out, "sch.pdf"), sch)
+    _keep_if_only_stamps({p: d for p, d in old.items() if p in pdfs})
     print("pos.csv / top.pdf / bot.pdf / sch.pdf ->", out)
 
 

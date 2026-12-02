@@ -26,6 +26,17 @@ FPDIR = os.path.join(share_dir(), "footprints")
 SYMDIR = os.path.join(share_dir(), "symbols")
 
 
+def stable_uuids(seed):
+    """uuid.uuid4() - из генератора с постоянным зерном: и наш kigen (схема), и pcbnew-заглушка
+    (плата, библиотека футпринтов) берут идентификаторы оттуда же, а порядок их создания при
+    сборке всегда один - выходит одинаковый файл, а не десятки "изменённых" uuid в git.
+    Вызывать до импорта pcbnew и kigen."""
+    import random
+    import uuid
+    rng = random.Random(seed)
+    uuid.uuid4 = lambda: uuid.UUID(int=rng.getrandbits(128), version=4)
+
+
 def textbox(t):
     """Габарит надписи. В KiCad 10 у EDA_TEXT::GetTextBox появился аргумент."""
     try:

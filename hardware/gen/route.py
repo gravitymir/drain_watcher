@@ -21,6 +21,8 @@ kroute ищется как в pcbnew-заглушке: переменная KROU
 import hashlib, json, math, os, shutil, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kicadenv
+kicadenv.stable_uuids("drain_watcher/route")   # дуги скруглений - с одинаковыми uuid
 import pcbnew
 from pcbnew.board import kroute_exe
 from pcbhelp import mm, tomm, fill_zones
