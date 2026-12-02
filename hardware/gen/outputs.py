@@ -15,6 +15,7 @@ name = os.path.splitext(os.path.basename(path))[0]
 b = pcbnew.LoadBoard(path)
 
 rows = defaultdict(list)
+dnp = set()        # паяются вручную: завод не ставит
 tht = {}
 # Разъёмы, которые завод впаивает сам (выводные, тариф Standard PCBA): футпринт -> деталь.
 # Номер LCSC - в LCSC_ANY: без него JLCPCB считает деталь не выбранной и не ставит.
@@ -34,6 +35,8 @@ for fp in b.GetFootprints():
     if not pads or all(p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH for p in pads):
         continue        # крепёжные отверстия: паять нечего, в BOM для сборки не нужны
     fid = "%s:%s" % (fp.GetFPID().GetLibNickname(), fp.GetFPID().GetLibItemName())
+    if fp.GetAttributes() & pcbnew.FP_DNP:
+        dnp.add(ref)
     # у разъёмов "номинал" - название группы (UART0, I2C...), а деталь определяет футпринт
     rows[(CONN_FP.get(fid.split(":")[-1], fp.GetValue()), fid)].append(ref)
     # Выводные детали (гребёнки) в SMT-монтаж не идут - помечаем, чтобы не советовать
@@ -127,7 +130,12 @@ with open(os.path.join(out, "BOM.csv"), "w", newline="") as f:
         val = "/".join(sorted({v for v, _ in group}))
         refs = [r for _, rr in group for r in rr]
         code = LCSC.get((val0, fid.split(":")[-1])) or LCSC_ANY.get(val0, "")
-        if code:
+        if set(refs) <= dnp:
+            code = ""
+            note = "DNP: на заводе не ставить - паяется вручную"
+            if val0.startswith("INA228"):
+                note += " (в продаже нет: переставить с модуля Adafruit 5832, DigiKey 1528-5832-ND - тот же VSSOP-10)"
+        elif code:
             note = "проверить наличие на складе"
             if val0 in ALT:
                 note += "; " + ALT[val0]

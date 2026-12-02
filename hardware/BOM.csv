@@ -21,7 +21,7 @@ S4B-PH-K-S,"J1,J10,J2,J8,J9",drain_watcher:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizont
 LED yellow,D6,drain_watcher:LED_0805_2012Metric,C2296,1,проверить наличие на складе
 XL-1615RGBC,"D11,D5",drain_watcher:LED_RGB_Xinglight_XL-1615RGBC,C965840,2,проверить наличие на складе
 STM32G0B1CBT6,U1,drain_watcher:LQFP-48_7x7mm_P0.5mm,C2847904,1,проверить наличие на складе
-INA228AIDGSR,U8,drain_watcher:MSOP-10_3x3mm_P0.5mm,C2887910,1,проверить наличие на складе
+INA228AIDGSR,U8,drain_watcher:MSOP-10_3x3mm_P0.5mm,,1,"DNP: на заводе не ставить - паяется вручную (в продаже нет: переставить с модуля Adafruit 5832, DigiKey 1528-5832-ND - тот же VSSOP-10)"
 DEBUG,J5,drain_watcher:PinHeader_1x07_P2.54mm_Vertical,,1,"выводная: в SMT-монтаж не идёт, паяется отдельно"
 1k,"R12,R15,R25",drain_watcher:R_0402_1005Metric,C11702,3,проверить наличие на складе
 220R,"R13,R14,R26,R27",drain_watcher:R_0402_1005Metric,C25091,4,проверить наличие на складе

@@ -372,6 +372,12 @@ for _r in NOPART:
     if _r != "J6":
         _f.Models().clear()
     _f.SetAttributes(_f.GetAttributes() | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+# Паяются вручную (DNP): завод их не ставит - в файл установки не попадают, в BOM - с пометкой.
+# INA228 в продаже нет: микросхему переставляют с модуля Adafruit 5832 (тот же VSSOP-10).
+HAND = ("U8",)
+for _r in HAND:
+    _f = b.fps[_r]
+    _f.SetAttributes(_f.GetAttributes() | pcbnew.FP_DNP | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
 
 # JLCPCB для 2 слоёв сверлит от 0.3 мм: тепловые отверстия модуля - до 0.3.
 for _p in b.fps["U4"].Pads():
@@ -411,6 +417,7 @@ for ref, (lid, val, (fl, fn), nets, _) in PARTS.items():
     _pt = kigen.Part(ref, lid, val, "%s:%s" % (fl, fn), nets, at=at)
     if ref in NOPART:
         _pt.in_bom = False
+    _pt.dnp = ref in HAND
     d.add(_pt)
 # Источники, которые ERC не видит сам (GND и +5V флагами отмечает ядро)
 for i, n in enumerate(["VBAT", "EVBUS"]):
