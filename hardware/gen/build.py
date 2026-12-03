@@ -420,6 +420,12 @@ for ref, (lid, val, (fl, fn), nets, _) in PARTS.items():
         _pt.in_bom = False
     _pt.dnp = ref in HAND
     d.add(_pt)
+# "Не в BOM" у символа - как у посадочного места на плате: паяная перемычка ядра JP1 в BOM
+# не идёт (так помечен её футпринт), иначе сверка схемы с платой ругается на расхождение.
+for _pt in d.parts:
+    _f = b.fps.get(_pt.ref)
+    if _f is not None and _f.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_BOM:
+        _pt.in_bom = False
 # Источники, которые ERC не видит сам (GND и +5V флагами отмечает ядро)
 for i, n in enumerate(["VBAT", "EVBUS"]):
     d.add(kigen.Part("#FLG%d" % (10 + i), "power:PWR_FLAG", "PWR_FLAG", "", {"1": n}, at=(400 + 25 * i, 300)))
