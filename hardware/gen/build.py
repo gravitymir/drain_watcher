@@ -24,7 +24,7 @@
 Позиционные обозначения ядра (U1-U3, U5, Y1, C4-C15, R8-R15, D3-D6, J1-J3, J5, SW1,
 SW2, JP1) заняты; детали drain_watcher - на свободных номерах (CORE.md).
 """
-import os, sys, json, re
+import os, sys, json, re, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 # ядро шины - из соседнего репозитория, как есть; общие модули (kigen) - свои
@@ -863,9 +863,32 @@ def place_ref(fp):
     if ref in REF_AT:
         dx, dy, a = REF_AT[ref]
         t.SetTextAngleDegrees(a)
-        t.SetPosition(pcbnew.VECTOR2I(fp.GetPosition().x + mm(dx), fp.GetPosition().y + mm(dy)))
-        OBST.append(("text", _box(t)))
-        return
+        x0, y0 = tomm(fp.GetPosition().x) + dx, tomm(fp.GetPosition().y) + dy
+        # место выбрано пользователем; если соседние надписи с тех пор сдвинулись и оно
+        # наползает на текст или пад - ближайший свободный сдвиг (до 2 мм), а если и там
+        # тесно - обычный поиск места вокруг детали
+        best = None
+        for k in range(21):
+            r_ = 0.1 * k
+            for i in range(1 if k == 0 else 16):
+                ox, oy = r_ * math.cos(i * math.pi / 8), r_ * math.sin(i * math.pi / 8)
+                t.SetPosition(pcbnew.VECTOR2I(mm(x0 + ox), mm(y0 + oy)))
+                bx = _box(t)
+                if bx[0] < X0 + 0.5 or bx[2] > X1 - 0.5 or bx[1] < Y0 + 0.5 or bx[3] > Y1 - 0.5:
+                    continue
+                if not any(_hit(bx, o, 0.08) for kind, o in OBST if kind != "crtyd"):
+                    best = (ox, oy)
+                    break
+            if best:
+                break
+        if best is None:
+            print("  обозначение", ref, "- у места пользователя тесно, ищется новое")
+        else:
+            if best != (0.0, 0.0):
+                print("  обозначение %s сдвинуто на %.1f мм от места пользователя" % (ref, math.hypot(*best)))
+            t.SetPosition(pcbnew.VECTOR2I(mm(x0 + best[0]), mm(y0 + best[1])))
+            OBST.append(("text", _box(t)))
+            return
     if ref == "U4":
         l, tp, r, bt = MX - 12.75, MY - 9.0, MX + 12.75, MY + 9.0
     else:
