@@ -49,6 +49,11 @@ const DIAG_SHUNT_OVF: u16 = 1 << 9;
 /// Флаг готовности преобразования в регистре `DIAG_ALRT`.
 const DIAG_CNVRF: u16 = 1 << 1;
 
+/// Сколько раз опросить `DIAG_ALRT`, дожидаясь нового преобразования после
+/// смены диапазона. Одно чтение по I2C на 400 кГц — около 0.1 мс, так что это
+/// порядка 20 с: хватает и на долгое усреднение в `ADC_CONFIG`.
+const READY_POLLS: u32 = 200_000;
+
 /// Шаг регистра `VBUS`, вольт.
 const VBUS_LSB_V: f32 = 195.312_5e-6;
 /// Шаг регистра `DIETEMP`, градусы Цельсия.
@@ -99,6 +104,9 @@ pub enum Error<E> {
     /// `SHUNT_CAL` не влезает в 15 бит: слишком большой шунт или слишком
     /// мелкий `current_lsb`.
     CalibrationOutOfRange(f32),
+    /// После смены диапазона новое преобразование так и не пришло: чип не в
+    /// непрерывном режиме (`ADC_CONFIG`) или завис.
+    Timeout,
 }
 
 /// Замер: всё, что снимается за один проход.
@@ -108,7 +116,9 @@ pub struct Measurement {
     pub shunt_v: f32,
     /// Ток через шунт, ампер. Положительный — разряд аккумулятора.
     pub current_a: f32,
-    /// Напряжение на выводе VBUS, вольт (на плате поделено делителем).
+    /// Напряжение на выводе VBUS, вольт. На плате v4 VBUS идёт на BAT+ через
+    /// защитный R20 10 кОм: вместе с входным сопротивлением VBUS он занижает
+    /// показание примерно на 1 % — это калибровочный коэффициент, здесь не учтён.
     pub bus_v: f32,
     /// Температура кристалла, градусы Цельсия.
     pub die_c: f32,
@@ -121,6 +131,9 @@ pub struct Ina228<I2C> {
     r_shunt_ohm: f32,
     current_lsb: f32,
     range: Range,
+    /// `CNVRF`, увиденный при чтении `DIAG_ALRT` ради другого флага: чтение
+    /// сбрасывает его в чипе, поэтому он хранится здесь до [`Ina228::conversion_ready`].
+    ready_latched: bool,
 }
 
 impl<I2C, E> Ina228<I2C>
@@ -138,6 +151,7 @@ where
             r_shunt_ohm,
             current_lsb: max_current_a / 524_288.0, // 2^19
             range: Range::Wide,
+            ready_latched: false,
         }
     }
 
@@ -175,7 +189,8 @@ where
             Range::Narrow => config | CONFIG_ADCRANGE,
         };
         self.write_u16(reg::CONFIG, config)?;
-        self.write_u16(reg::SHUNT_CAL, cal as u16)?;
+        // Округление, а не усечение: cal > 0, так что +0.5 и отбросить дробь.
+        self.write_u16(reg::SHUNT_CAL, (cal + 0.5) as u16)?;
         self.range = range;
         Ok(())
     }
@@ -203,7 +218,7 @@ where
         Ok(raw as f32 * self.current_lsb)
     }
 
-    /// Напряжение на выводе VBUS, вольт. Делитель на плате здесь не учтён.
+    /// Напряжение на выводе VBUS, вольт. Поправка на R20 (~1 %) здесь не учтена.
     pub fn bus_voltage(&mut self) -> Result<f32, Error<E>> {
         let raw = self.read_i20(reg::VBUS)?;
         Ok(raw as f32 * VBUS_LSB_V)
@@ -228,24 +243,64 @@ where
     /// Готово ли преобразование (флаг `CNVRF` в `DIAG_ALRT`).
     ///
     /// Флаг сбрасывается чтением `DIAG_ALRT`, так что вызывать его в цикле
-    /// опроса нужно ровно один раз за замер.
+    /// опроса нужно ровно один раз за замер. Если `DIAG_ALRT` уже читали ради
+    /// другого флага ([`Self::shunt_overflow`], [`Self::measure_autoranged`]),
+    /// увиденный тогда `CNVRF` не теряется: он отдаётся здесь.
     pub fn conversion_ready(&mut self) -> Result<bool, Error<E>> {
-        Ok(self.read_u16(reg::DIAG_ALRT)? & DIAG_CNVRF != 0)
+        let ready = self.read_diag()? & DIAG_CNVRF != 0 || self.ready_latched;
+        self.ready_latched = false;
+        Ok(ready)
     }
 
     /// Переполнен ли АЦП шунта (флаг `SHUNT_OVF` в `DIAG_ALRT`).
     pub fn shunt_overflow(&mut self) -> Result<bool, Error<E>> {
-        Ok(self.read_u16(reg::DIAG_ALRT)? & DIAG_SHUNT_OVF != 0)
+        Ok(self.read_diag()? & DIAG_SHUNT_OVF != 0)
+    }
+
+    /// Прочитать `DIAG_ALRT`, запомнив `CNVRF` для [`Self::conversion_ready`].
+    fn read_diag(&mut self) -> Result<u16, Error<E>> {
+        let diag = self.read_u16(reg::DIAG_ALRT)?;
+        self.ready_latched |= diag & DIAG_CNVRF != 0;
+        Ok(diag)
+    }
+
+    /// Дождаться замера, целиком снятого в текущем диапазоне.
+    ///
+    /// После записи `ADCRANGE` в регистрах ещё лежит замер в старом диапазоне, а
+    /// преобразование, шедшее в момент записи, могло начаться тоже в старом.
+    /// Поэтому флаг сбрасывается и ждутся два новых `CNVRF`: второй — точно
+    /// целиком в новом диапазоне. Нужен непрерывный режим (как после сброса).
+    fn wait_fresh_conversion(&mut self) -> Result<(), Error<E>> {
+        self.read_u16(reg::DIAG_ALRT)?;
+        for _ in 0..2 {
+            let mut polls = 0;
+            while self.read_u16(reg::DIAG_ALRT)? & DIAG_CNVRF == 0 {
+                polls += 1;
+                if polls >= READY_POLLS {
+                    return Err(Error::Timeout);
+                }
+            }
+        }
+        // Этот замер отдаётся сейчас: флаг готовности для внешнего опроса не копится.
+        self.ready_latched = false;
+        Ok(())
     }
 
     /// Подобрать диапазон под текущий ток и вернуть замер.
     ///
     /// Логика простая и без дребезга на границе: переполнение узкой шкалы
-    /// уводит в широкую сразу, а обратно — только когда ток опустился ниже
-    /// четверти узкой шкалы с запасом. Между порогами диапазон не меняется.
+    /// уводит в широкую сразу, а обратно — только когда напряжение на шунте
+    /// опустилось ниже 80 % узкой шкалы (32.8 мВ, 20 % широкой). Между порогами
+    /// диапазон не меняется.
+    ///
+    /// После смены диапазона замер берётся только новый, целиком снятый в нём:
+    /// старые регистры с новым шагом дали бы ошибку ровно вчетверо. Поэтому
+    /// вызов с переключением длится до двух преобразований и требует
+    /// непрерывного режима; без него вернётся [`Error::Timeout`].
     pub fn measure_autoranged(&mut self) -> Result<Measurement, Error<E>> {
         if self.range == Range::Narrow && self.shunt_overflow()? {
             self.set_range(Range::Wide)?;
+            self.wait_fresh_conversion()?;
         }
 
         let m = self.measure()?;
@@ -253,6 +308,7 @@ where
         let down = Range::Narrow.full_scale_v() * 0.8;
         if self.range == Range::Wide && libm_fabsf(m.shunt_v) < down {
             self.set_range(Range::Narrow)?;
+            self.wait_fresh_conversion()?;
             return self.measure();
         }
         Ok(m)
@@ -341,5 +397,199 @@ mod tests {
         assert_eq!(sign_extend_20(0x7_FFFF), 524_287);
         assert_eq!(sign_extend_20(0xF_FFFF), -1);
         assert_eq!(sign_extend_20(0x8_0000), -524_288);
+    }
+
+    // ---- Модель чипа на шине: регистры + преобразования, без железа ----
+
+    extern crate std;
+    use core::convert::Infallible;
+    use embedded_hal::i2c::{ErrorType, Operation};
+
+    /// INA228 с шунтом под заданным напряжением. Каждое чтение `DIAG_ALRT`
+    /// завершает одно преобразование (в непрерывном режиме), и регистры
+    /// обновляются только тогда. Преобразование идёт в том диапазоне, который
+    /// стоял при его начале (то есть при завершении предыдущего): как у чипа,
+    /// где запись `ADCRANGE` посреди преобразования на него не действует.
+    struct FakeIna {
+        true_shunt_v: f32,
+        continuous: bool,
+        regs: [u32; 0x40],
+        ptr: u8,
+        range_at_start: Range,
+        cnvrf: bool,
+        ovf: bool,
+    }
+
+    impl FakeIna {
+        fn new(true_shunt_v: f32, start: Range) -> Self {
+            let mut f = Self {
+                true_shunt_v,
+                continuous: true,
+                regs: [0; 0x40],
+                ptr: 0,
+                range_at_start: start,
+                cnvrf: false,
+                ovf: false,
+            };
+            f.regs[reg::MANUFACTURER_ID as usize] = MANUFACTURER_ID_TI as u32;
+            f.regs[reg::DEVICE_ID as usize] = (DEVICE_ID_INA228 as u32) << 4 | 1;
+            if start == Range::Narrow {
+                f.regs[reg::CONFIG as usize] = CONFIG_ADCRANGE as u32;
+            }
+            f.convert();
+            f.cnvrf = false;
+            f
+        }
+
+        fn config_range(&self) -> Range {
+            if self.regs[reg::CONFIG as usize] as u16 & CONFIG_ADCRANGE != 0 {
+                Range::Narrow
+            } else {
+                Range::Wide
+            }
+        }
+
+        fn convert(&mut self) {
+            let r = self.range_at_start;
+            let max = (1i32 << 19) - 1;
+            let ideal = self.true_shunt_v / r.shunt_lsb_v();
+            let raw = (ideal as i32).clamp(-max - 1, max);
+            self.ovf = ideal.abs() > max as f32;
+            self.regs[reg::VSHUNT as usize] = ((raw as u32) & 0xF_FFFF) << 4;
+            // CURRENT считает сам чип по SHUNT_CAL: VSHUNT_raw * lsb * 13107.2e6 * f / SHUNT_CAL
+            let cal = self.regs[reg::SHUNT_CAL as usize] as f32;
+            let cur = if cal > 0.0 {
+                raw as f32 * r.shunt_lsb_v() * 13_107.2e6 * r.cal_factor() / cal
+            } else {
+                0.0
+            };
+            let cur = (cur as i32).clamp(-max - 1, max);
+            self.regs[reg::CURRENT as usize] = ((cur as u32) & 0xF_FFFF) << 4;
+            self.regs[reg::VBUS as usize] = ((12.6 / VBUS_LSB_V) as u32) << 4;
+            self.cnvrf = true;
+            self.range_at_start = self.config_range();
+        }
+
+        fn read_reg(&mut self, r: u8, out: &mut [u8]) {
+            if r == reg::DIAG_ALRT {
+                if self.continuous {
+                    self.convert();
+                }
+                let v = ((self.cnvrf as u16) * DIAG_CNVRF) | ((self.ovf as u16) * DIAG_SHUNT_OVF);
+                self.cnvrf = false;
+                out.copy_from_slice(&v.to_be_bytes());
+                return;
+            }
+            let v = self.regs[r as usize];
+            match out.len() {
+                2 => out.copy_from_slice(&(v as u16).to_be_bytes()),
+                3 => out.copy_from_slice(&v.to_be_bytes()[1..]),
+                n => panic!("чтение {n} байт"),
+            }
+        }
+    }
+
+    impl ErrorType for FakeIna {
+        type Error = Infallible;
+    }
+
+    impl I2c<SevenBitAddress> for FakeIna {
+        fn transaction(&mut self, address: u8, ops: &mut [Operation<'_>]) -> Result<(), Infallible> {
+            assert_eq!(address, DEFAULT_ADDRESS);
+            for op in ops {
+                match op {
+                    Operation::Write(w) => {
+                        self.ptr = w[0];
+                        if w.len() == 3 {
+                            let v = u16::from_be_bytes([w[1], w[2]]);
+                            // RST возвращает регистры к сбросу; здесь важен только CONFIG
+                            self.regs[w[0] as usize] = if w[0] == reg::CONFIG && v & CONFIG_RST != 0 { 0 } else { v as u32 };
+                        }
+                    }
+                    Operation::Read(r) => {
+                        let p = self.ptr;
+                        self.read_reg(p, r);
+                    }
+                }
+            }
+            Ok(())
+        }
+    }
+
+    const R_SHUNT: f32 = 0.0025;
+
+    fn driver(true_shunt_v: f32, start: Range) -> Ina228<FakeIna> {
+        let mut d = Ina228::new(FakeIna::new(true_shunt_v, start), DEFAULT_ADDRESS, R_SHUNT, 35.0);
+        d.init(start).unwrap();
+        // регистры с уже снятым замером в стартовом диапазоне и верной калибровкой
+        d.i2c.range_at_start = start;
+        d.i2c.convert();
+        d.i2c.cnvrf = false;
+        d
+    }
+
+    #[test]
+    fn init_writes_rounded_calibration_and_range() {
+        let d = driver(0.0, Range::Narrow);
+        let exact = 13_107.2e6 * (35.0 / 524_288.0) * R_SHUNT * 4.0;
+        assert_eq!(d.i2c.regs[reg::SHUNT_CAL as usize], (exact + 0.5) as u32);
+        assert_eq!(d.i2c.config_range(), Range::Narrow);
+        assert_eq!(d.range(), Range::Narrow);
+    }
+
+    #[test]
+    fn wrong_device_is_rejected() {
+        let mut f = FakeIna::new(0.0, Range::Wide);
+        f.regs[reg::DEVICE_ID as usize] = 0x2380;
+        let mut d = Ina228::new(f, DEFAULT_ADDRESS, R_SHUNT, 35.0);
+        assert!(matches!(d.init(Range::Wide), Err(Error::WrongDevice { device: 0x238, .. })));
+    }
+
+    #[test]
+    fn autorange_up_returns_fresh_wide_reading() {
+        // 80 мВ (32 А на 2.5 мОм) - выше узкой шкалы: узкая переполнена, в
+        // регистрах насыщенный узкий замер. Без ожидания нового замера он
+        // умножался на шаг широкой и выходили фантомные 163.84 мВ.
+        let mut d = driver(0.080, Range::Narrow);
+        let m = d.measure_autoranged().unwrap();
+        assert_eq!(d.range(), Range::Wide);
+        assert!((m.shunt_v - 0.080).abs() < 1e-6, "{}", m.shunt_v);
+        assert!((m.current_a - 0.080 / R_SHUNT).abs() < 0.01, "{}", m.current_a);
+    }
+
+    #[test]
+    fn autorange_down_returns_fresh_narrow_reading() {
+        // 75 мкВ (30 мА утечки) в широком диапазоне: переход в узкий.
+        let mut d = driver(75e-6, Range::Wide);
+        let m = d.measure_autoranged().unwrap();
+        assert_eq!(d.range(), Range::Narrow);
+        assert!((m.shunt_v - 75e-6).abs() < 1e-7, "{}", m.shunt_v);
+        assert!((m.current_a - 0.030).abs() < 1e-3, "{}", m.current_a);
+    }
+
+    #[test]
+    fn autorange_keeps_range_between_thresholds() {
+        // 35 мВ: выше 80 % узкой шкалы, но без переполнения - широкий остаётся.
+        let mut d = driver(0.035, Range::Wide);
+        let m = d.measure_autoranged().unwrap();
+        assert_eq!(d.range(), Range::Wide);
+        assert!((m.shunt_v - 0.035).abs() < 1e-6);
+    }
+
+    #[test]
+    fn overflow_check_does_not_eat_conversion_ready() {
+        let mut d = driver(75e-6, Range::Narrow);
+        assert!(!d.shunt_overflow().unwrap()); // это чтение DIAG_ALRT сбросило CNVRF в чипе
+        assert!(d.conversion_ready().unwrap());
+    }
+
+    #[test]
+    fn autorange_without_continuous_mode_times_out() {
+        // Одиночный режим: чтение DIAG_ALRT не завершает преобразований. Флаг
+        // переполнения ещё стоит, диапазон меняется, а нового замера не будет.
+        let mut d = driver(0.080, Range::Narrow);
+        d.i2c.ovf = true;
+        d.i2c.continuous = false;
+        assert!(matches!(d.measure_autoranged(), Err(Error::Timeout)));
     }
 }
