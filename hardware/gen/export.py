@@ -55,7 +55,6 @@ FP_FIX = {
     "MSOP-10_3x3mm_P0.5mm": (270, 0.0, 0.0),
     "SOT-23": (180, 0.0, 0.0),
     "SOT-23-5": (270, 0.0, 0.0),
-    "LED_XL-2020RGBC": (180, 0.0, 0.0),
     "InvenSense_ICS-43434-6_3.5x2.65mm": (270, 0.0, 0.075),
     # ядро шины и усилитель - повороты как у fcan_internal/lib/gen/export.py (проверены заказами)
     "LQFP-48_7x7mm_P0.5mm": (270, 0.0, 0.0),
@@ -73,7 +72,7 @@ VALUE_FIX = {
 
 def jlc_cpl(path):
     import csv
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.reader(f))
     if not rows:
         return
@@ -93,7 +92,7 @@ def jlc_cpl(path):
         r[iy] = "%.6f" % (float(r[iy]) + dx * math.sin(a) + dy * math.cos(a))
         r[ir] = "%.6f" % ((float(r[ir]) + add) % 360.0)
         fixed.append(r[0])
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
     if fixed:
         print("CPL поправлен под JLCPCB: %s" % ", ".join(fixed))
@@ -132,11 +131,17 @@ def main(out):
 
     pdfs = [os.path.join(out, f) for f in ("top.pdf", "bot.pdf", "sch.pdf")]
     old = _snapshot(glob.glob(os.path.join(gerb, "*")) + pdfs)
-    shutil.rmtree(gerb, ignore_errors=True)
-    os.makedirs(gerb, exist_ok=True)
-    run("pcb", "export", "gerbers", "--layers", LAYERS, "-o", gerb, pcb)
+    # Сначала во временную папку: если экспорт упадёт, прежние гербера останутся.
+    new = gerb + ".new"
+    shutil.rmtree(new, ignore_errors=True)
+    os.makedirs(new)
+    run("pcb", "export", "gerbers", "--layers", LAYERS, "-o", new, pcb)
     run("pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
-        "--excellon-units", "mm", "-o", gerb, pcb)
+        "--excellon-units", "mm", "-o", new, pcb)
+    if not os.listdir(new):
+        raise SystemExit("экспорт герберов ничего не дал - прежние оставлены: %s" % gerb)
+    shutil.rmtree(gerb, ignore_errors=True)
+    os.replace(new, gerb)
     print("гербера:", len(os.listdir(gerb)), "файлов")
     _keep_if_only_stamps(old)
 

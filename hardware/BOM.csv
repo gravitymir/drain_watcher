@@ -15,8 +15,9 @@ SMF24A,D2,drain_watcher:D_SOD-123F,C3035828,1,проверить наличие 
 SMF24CA,D1,drain_watcher:D_SOD-123F_Bidirectional,C3035829,1,проверить наличие на складе
 1N4148WS,D10,drain_watcher:D_SOD-323,C2128,1,проверить наличие на складе
 ESP32-S3-WROOM-1-N8R2,U4,drain_watcher:ESP32-S3-WROOM-1,C2913204,1,проверить наличие на складе; подойдёт ESP32-S3-WROOM-1-N8 (C2913198); N16R8 - нет: восьмибитная PSRAM занимает IO35-IO37
-ICS-43434,"MK1,MK2",drain_watcher:InvenSense_ICS-43434-6_3.5x2.65mm,C5656610,2,"проверить наличие на складе; снят с производства (EOL), склад мал - проверить; иначе не ставить и паять вручную"
-S2B-PH-K-S,"J12,J13",drain_watcher:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal,C173752,2,проверить наличие на складе
+ICS-43434,"MK1,MK2",drain_watcher:InvenSense_ICS-43434-6_3.5x2.65mm,C5656610,2,проверить наличие на складе; на LCSC 5957 шт. (2026-12-06); если склада не хватит - не ставить и паять вручную
+S2B-PH-K-S,J12,drain_watcher:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal,C173752,1,проверить наличие на складе
+S3B-PH-K-S,J13,drain_watcher:JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal,C157929,1,проверить наличие на складе
 S4B-PH-K-S,"J1,J10,J2,J8,J9",drain_watcher:JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal,C157926,5,проверить наличие на складе
 LED yellow,D6,drain_watcher:LED_0805_2012Metric,C2296,1,проверить наличие на складе
 XL-1615RGBC,"D11,D5",drain_watcher:LED_RGB_Xinglight_XL-1615RGBC,C965840,2,проверить наличие на складе
