@@ -24,6 +24,7 @@ CONN_FP = {
     "JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal": "S3B-PH-K-S",
     "JST_PH_S4B-PH-K_1x04_P2.00mm_Horizontal": "S4B-PH-K-S",
     "JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal": "S5B-PH-K-S",
+    "Molex_PicoBlade_53398-0271_1x02-1MP_P1.25mm_Vertical": "53398-0271",
 }
 for fp in b.GetFootprints():
     ref = fp.GetReference()
@@ -91,6 +92,7 @@ LCSC_ANY = {
     "S3B-PH-K-S": "C157929",  # JST PH 2.0, 3 конт., боковой (S3B-PH-K-S(LF)(SN))
     "S4B-PH-K-S": "C157926",  # JST PH 2.0, 4 конт., боковой (S4B-PH-K-S(LF)(SN))
     "S5B-PH-K-S": "C157923",  # JST PH 2.0, 5 конт., боковой (S5B-PH-K-S(LF)(SN))
+    "53398-0271": "C122410",  # Molex PicoBlade (MX1.25), 2 конт., вертикальный SMD, Extended
     "SMF24CA": "C3035829",  # PAKER, двунаправленный, SOD-123FL
     "SMF24A": "C3035828",   # PAKER, однонаправленный, SOD-123FL
     # XKB TS-1187A-B-A-B: корпус 5.1x5.1

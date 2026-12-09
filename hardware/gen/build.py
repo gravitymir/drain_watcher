@@ -131,7 +131,7 @@ _lo, _hi = 172.2, YBUS2 - 1.85              # ниже C2 / выше курьт�
 Y12 = 175.69                                # вывод 1 (нижний)
 # Батарея J13 - на нижнем крае, посередине между USB-C J4 и UART0 J8
 _l13 = BOT["J4"] + 2 * USB_CY
-X13 = round(_l13 + (BOT["J8"] - _l13 - (4.0 + 2 * JST_CY)) / 2 + JST_CY, 2)   # вывод 1 (левый), ряд 4 мм
+X13 = round(_l13 + (BOT["J8"] - _l13 - (2.0 + 2 * JST_CY)) / 2 + JST_CY, 2)   # вывод 1 (левый), ряд 2 мм
 
 # Связь ESP32 <-> G0B1: UART. Цепь названа по направлению.
 ESP_NETS = {"1": "GND", "40": "GND", "41": "GND", "2": "+3V3E", "3": "EN",
@@ -191,12 +191,12 @@ PARTS = {
            (HX, YC + SNS_DX / 2, 0)),
     "H3": ("Mechanical:MountingHole", "M4", (EXTRA, "Hole_NPTH_D5.0mm"), {}, (HX, YC, 0)),
     # Провода аккумулятора - колодкой JST PH на нижнем крае: 1 - GND (на шунт со стороны
-    # аккумулятора: опора для INA228), 2 - пустой, 3 - BAT+ (только замер напряжения,
-    # через R20; питание от аккумулятора убрано). Три контакта: кабель батареи не
-    # влезет в 2-контактный J12 динамика, а GND и BAT+ разнесены на 4 мм.
-    "J13": ("Connector_Generic:Conn_01x03", "BATTERY",
-            ("Connector_JST", "JST_PH_S3B-PH-K_1x03_P2.00mm_Horizontal"),
-            {"1": "GND", "3": "VBAT"}, (X13, YBUS2, 0)),
+    # аккумулятора: опора для INA228), 2 - BAT+ (только замер напряжения, через R20;
+    # питание от аккумулятора убрано). С динамиком не перепутать: у J12 шаг 1.25 мм
+    # (MX1.25), кабель PH 2.0 в него не входит.
+    "J13": ("Connector_Generic:Conn_01x02", "BATTERY",
+            ("Connector_JST", "JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"),
+            {"1": "GND", "2": "VBAT"}, (X13, YBUS2, 0)),
     "J4": ("Connector:USB_C_Receptacle_USB2.0_16P", "USB-C", ("Connector_USB", "USB_C_Receptacle_HRO_TYPE-C-31-M-12"),
            {"A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND",
             "A4": "EVBUS", "A9": "EVBUS", "B4": "EVBUS", "B9": "EVBUS",
@@ -314,10 +314,14 @@ PARTS[GPIO[0]] = ("Connector_Generic:Conn_01x%02d" % _n, GPIO[1],
                   ("Connector_JST", "JST_PH_S%dB-PH-K_1x%02d_P2.00mm_Horizontal" % (_n, _n)),
                   {str(_n - i): n for i, (_, n, _) in enumerate(GPIO[2])},
                   (RX_PIN, YGPIO, 90))
-# Динамик: JST PH на 2 контакта у правого края, под батареей J13 (поворот 90 - корпус вправо)
+# Динамик: MX1.25 (PicoBlade) на 2 контакта, как у готовых динамиков с AliExpress.
+# Динамик живёт в том же корпусе, наружу не выходит - колодка вертикальная (гнездо
+# вверх, от платы): Molex 53398-0271 (SMD, C122410). Поворот 90 - выводы к усилителю
+# слева (в 1.25 мм левее начала футпринта), вывод 1 ниже; курьтъярд в 0.5 мм от края.
+J12_X = X1 - 0.5 - 3.5
 PARTS["J12"] = ("Connector_Generic:Conn_01x02", "SPEAKER",
-                ("Connector_JST", "JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"),
-                {"1": "SPK+", "2": "SPK-"}, (RX_PIN, Y12, 90))
+                ("Connector_Molex", "Molex_PicoBlade_53398-0271_1x02-1MP_P1.25mm_Vertical"),
+                {"1": "SPK+", "2": "SPK-"}, (J12_X, Y12 - 1.0, 90))
 
 # Ядро: где стоит каждая деталь. Состав - из core.py, не трогается.
 CORE_AT = {
@@ -528,7 +532,10 @@ def _spk(net, o, k, up):
     d = -0.6 if up else 0.6
     p1, p2 = (o[0] + 0.96, o[1]), (o[0] + 1.56, o[1] + d)
     b.track(net, [o, p1, p2], FCU, W)
-    b.track(net, [p2, (k[0] - abs(k[1] - p2[1]), p2[1]), k], FCU, 0.5)
+    # к паду - последние 1.3 мм горизонтально: шаг колодки 1.25 мм, диагональ в упор
+    # к своему паду задела бы соседний
+    q = (k[0] - 1.3, k[1])
+    b.track(net, [p2, (q[0] - abs(k[1] - p2[1]), p2[1]), q, k], FCU, 0.5)
 
 
 _spk("SPK-", _o10, _k2, True)
@@ -659,8 +666,8 @@ for _ref, _name, _pins in ([g for g in GROUPS if g[0] in BOT] + [("J2", "BUS", B
         _t = b.text(lbl, x, y, layer=BS, size=0.8, thick=0.15, rot=90, mirror=True)
         _t.Move(pcbnew.VECTOR2I(0, mm(y - 1.1) - _t.GetBoundingBox().GetBottom()))
 # J13: значок аккумулятора на обороте над подписями - корпус и две клеммы, "+" над
-# BAT+ (вывод 3), "-" над GND (вывод 1); линии симметричны, зеркалить не нужно
-_x = (P("J13", "1")[0] + P("J13", "3")[0]) / 2
+# BAT+ (вывод 2), "-" над GND (вывод 1); линии симметричны, зеркалить не нужно
+_x = (P("J13", "1")[0] + P("J13", "2")[0]) / 2
 _bx, _by = _x, YBUS2 - 7.0                   # центр корпуса значка
 
 
@@ -680,16 +687,18 @@ _silk([(_bx - 3.5, _by - 1.6), (_bx + 3.5, _by - 1.6), (_bx + 3.5, _by + 1.8),
 for _sx in (-2.2, 2.2):                                                       # клеммы
     _silk([(_bx + _sx - 0.7, _by - 1.6), (_bx + _sx - 0.7, _by - 2.4),
            (_bx + _sx + 0.7, _by - 2.4), (_bx + _sx + 0.7, _by - 1.6)])
-_px = 2.2 if P("J13", "3")[0] > _x else -2.2                                  # сторона BAT+
+_px = 2.2 if P("J13", "2")[0] > _x else -2.2                                  # сторона BAT+
 _silk([(_bx + _px - 0.6, _by + 0.1), (_bx + _px + 0.6, _by + 0.1)])          # "+"
 _silk([(_bx + _px, _by - 0.5), (_bx + _px, _by + 0.7)])
 _silk([(_bx - _px - 0.6, _by + 0.1), (_bx - _px + 0.6, _by + 0.1)])          # "-"
 # Справа: название левее выводов (как у GPIO), подписи выводов на обороте - правее.
 for _ref, _name, _lbls in (("J12", "SPK", (("1", "+"), ("2", "-"))),):
     _ys = [P(_ref, n)[1] for n, _ in _lbls]
-    b.text(_name, RX_PIN + 3.76, Y12 - 5.45, size=0.8, thick=0.15)
+    b.text(_name, RX_PIN + 3.76, Y12 - 6.6, size=0.8, thick=0.15)     # над крепёжным падом
     for n, _l in _lbls:
         x, y = P(_ref, n)
+        # шаг 1.25 мм: подписи разведены от оси пары наружу ("+" ниже, "-" выше)
+        y += 0.45 if n == "1" else -0.45
         _t = b.text(_l, x, y, layer=BS, size=0.8, thick=0.15, mirror=True)
         _t.Move(pcbnew.VECTOR2I(mm(x + 1.2) - _t.GetBoundingBox().GetLeft(), 0))
 # J12: значок динамика на обороте левее выводов (с оборота - правее): магнит и
