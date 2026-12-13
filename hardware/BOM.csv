@@ -1,17 +1,19 @@
 Comment,Designator,Footprint,LCSC Part #,Qty,Note
 MLT-5020,BZ1,drain_watcher:Buzzer_MLT-5020,C94598,1,проверить наличие на складе
+100uF,C31,drain_watcher:CP_EIA-3528-21_Kemet-B,C600583,1,проверить наличие на складе
 100nF,"C10,C14,C6,C8",drain_watcher:C_0402_1005Metric,C1525,4,проверить наличие на складе
 100pF,C15,drain_watcher:C_0402_1005Metric,C1546,1,проверить наличие на складе
 33pF,"C4,C5",drain_watcher:C_0402_1005Metric,C1562,2,проверить наличие на складе
 1uF,"C11,C13",drain_watcher:C_0402_1005Metric,C52923,2,проверить наличие на складе
 100nF,"C1,C16,C17,C18,C27,C28,C3",drain_watcher:C_0603_1608Metric,C14663,7,проверить наличие на складе
 1uF,"C12,C25,C7",drain_watcher:C_0603_1608Metric,C15849,3,проверить наличие на складе
-10uF,"C20,C21,C26",drain_watcher:C_0805_2012Metric,C15850,3,проверить наличие на складе
+10uF,C21,drain_watcher:C_0805_2012Metric,C15850,1,проверить наличие на складе
 4.7uF,C9,drain_watcher:C_0805_2012Metric,C1779,1,проверить наличие на складе
+22uF,"C20,C26,C29,C30",drain_watcher:C_0805_2012Metric,C45783,4,проверить наличие на складе
 8MHz,Y1,drain_watcher:Crystal_SMD_5032-2Pin_5.0x3.2mm,C115962,1,проверить наличие на складе
 SS34,"D3,D4",drain_watcher:D_SMA,C8678,2,проверить наличие на складе
-B5819W,D7,drain_watcher:D_SOD-123,C8598,1,проверить наличие на складе; любой Шоттки 40 В 1 А в SOD-123 (SS14 в SMA не встанет)
 SMF24A,D2,drain_watcher:D_SOD-123F,C3035828,1,проверить наличие на складе
+SS24FL,D7,drain_watcher:D_SOD-123F,C894433,1,"проверить наличие на складе; любой Шоттки 40 В 2 А в SOD-123F (DSS24 C84630, SK24WA)"
 SMF24CA,D1,drain_watcher:D_SOD-123F_Bidirectional,C3035829,1,проверить наличие на складе
 1N4148WS,D10,drain_watcher:D_SOD-323,C2128,1,проверить наличие на складе
 ESP32-S3-WROOM-1-N16R8,U4,drain_watcher:ESP32-S3-WROOM-1,C2913202,1,"проверить наличие на складе; подойдёт любой ESP32-S3-WROOM-1 (N8, N8R2, N16R8): IO35-IO37 на плате не заняты"

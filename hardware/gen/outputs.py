@@ -59,6 +59,7 @@ LCSC = {
     ("10R", "R_0603_1608Metric"): "C22859",      # Uniroyal 0603WAF100JT5E
     ("10k", "R_1206_3216Metric"): "C17902",      # Uniroyal 1206W4F1002T5E, 200 В
     ("22uF", "C_0805_2012Metric"): "C45783",     # Samsung CL21A226MAQNNNE, 25 В
+    ("100uF", "CP_EIA-3528-21_Kemet-B"): "C600583",  # KEMET T520B107M010ATE070, полимер 10 В, Extended
     # ядро шины - номера как у Volt-Node (fcan_internal/lib/gen/outputs.py, проверены заказом)
     ("100nF", "C_0402_1005Metric"): "C1525",     # Samsung CL05B104KO5NNNC, 16 В
     ("1uF", "C_0402_1005Metric"): "C52923",      # Samsung CL05A105KA5NQNC, 25 В, X5R
@@ -75,14 +76,14 @@ LCSC = {
 }
 ALT = {
     "ESP32-S3-WROOM-1-N16R8": "подойдёт любой ESP32-S3-WROOM-1 (N8, N8R2, N16R8): IO35-IO37 на плате не заняты",
-    "B5819W": "любой Шоттки 40 В 1 А в SOD-123 (SS14 в SMA не встанет)",
+    "SS24FL": "любой Шоттки 40 В 2 А в SOD-123F (DSS24 C84630, SK24WA)",
     "ICS-43434": "на LCSC 5957 шт. (2026-12-06); если склада не хватит - не ставить и паять вручную",
 }
 LCSC_ANY = {
     "ESP32-S3-WROOM-1-N16R8": "C2913202",
     "INA228AIDGSR": "C2887910",
     "TLV75733PDBVR": "C485517",
-    "B5819W": "C8598",
+    "SS24FL": "C894433",    # onsemi, Шоттки 2 А 40 В, SOD-123F (SOD-123FL)
     "ICS-43434": "C5656610",  # TDK, LGA-6, I2S MEMS
     "MLT-5020": "C94598",     # Huaneng, пищалка электромагнитная 5x5 мм, 4 кГц
     "AO3400A": "C20917",      # N-MOSFET SOT-23, Basic
