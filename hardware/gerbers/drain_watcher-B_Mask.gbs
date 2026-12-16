@@ -1,12 +1,12 @@
 %TF.GenerationSoftware,kroute,kplot,0.1.0*%
-%TF.CreationDate,2026-12-13T19:39:49+00:00*%
+%TF.CreationDate,2026-12-14T01:16:29+00:00*%
 %TF.ProjectId,drain_watcher,64726169-6e5f-4776-9174-636865722e6b,rev?*%
 %TF.SameCoordinates,Original*%
 %TF.FileFunction,Soldermask,Bot*%
 %TF.FilePolarity,Negative*%
 %FSLAX46Y46*%
 G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
-G04 Created by kroute (kplot 0.1.0) date 2026-12-13 19:39:49*
+G04 Created by kroute (kplot 0.1.0) date 2026-12-14 01:16:29*
 %MOMM*%
 %LPD*%
 G01*
@@ -74,7 +74,7 @@ D17*
 %TO.C,MK1*%
 X139500000Y-114210000D03*
 %TO.C,MK2*%
-X139500000Y-170210000D03*
+X139500000Y-177210000D03*
 D18*
 %TO.C,H3*%
 X130900000Y-145000000D03*
