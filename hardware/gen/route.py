@@ -270,6 +270,10 @@ def route(reroute):
                 print("   не разведено %s: %s %s" % (u.get("net"), u.get("reason"), {k: v for k, v in u.items() if k not in ("net", "reason")}))
             for n in r.get("notes", []):
                 print("  ", n)
+            # острова заливки: что kroute пытался подключить и что откатил (снятые отводы - уже в notes)
+            for ln in r.get("log", []) if isinstance(r.get("log"), list) else str(r.get("log", "")).splitlines():
+                if any(s in ln for s in ("islands:", "island near")):
+                    print("  ", ln.strip())
             if r.get("status") != "complete":
                 raise SystemExit("kroute route: развести полностью не удалось")
             open(KEY, "w").write(key + "\n")
