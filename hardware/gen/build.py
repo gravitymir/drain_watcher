@@ -936,6 +936,106 @@ def place_ref(fp):
 for _fp in sorted(b.b.GetFootprints(), key=lambda f: f.GetReference()):
     place_ref(_fp)
 
+# Полярность на лице: "+" у плюсового вывода (анод диода и светодиода, плюс тантала и
+# пищалки), "-" у минусового - если рядом есть место; "+" ставится всегда. Чтобы при
+# осмотре и ручной пайке ориентация читалась без схемы. Пад: (плюс, минус или None).
+POLAR = {"C31": ("1", "2"), "BZ1": ("1", "2"), "D2": ("2", "1"), "D3": ("2", "1"), "D4": ("2", "1"),
+         "D6": ("2", "1"), "D7": ("2", "1"), "D10": ("2", "1"), "D5": ("2", None), "D11": ("2", None)}
+PM_L, PM_W = 0.7, 0.15                       # длина черты значка, толщина
+
+
+def _silk_boxes():
+    """Габариты шелкографии лица: черты корпусов по отдельности (рамка - четыре стороны)."""
+    out = []
+    items = [g for f in b.b.GetFootprints() for g in f.GraphicalItems()] + list(b.b.GetDrawings())
+    for g in items:
+        if g.GetLayer() != pcbnew.F_SilkS or g.GetClass() in ("PCB_TEXT", "PCB_FIELD"):
+            continue
+        w = tomm(g.GetWidth()) / 2 if hasattr(g, "GetWidth") else 0.0
+        if g.GetClass() in ("PCB_SHAPE", "FP_SHAPE") and g.GetShape() == pcbnew.SHAPE_T_RECT:
+            x0_, y0_ = tomm(g.GetStart().x), tomm(g.GetStart().y)
+            x1_, y1_ = tomm(g.GetEnd().x), tomm(g.GetEnd().y)
+            for a_, c_ in (((x0_, y0_), (x1_, y0_)), ((x1_, y0_), (x1_, y1_)),
+                           ((x1_, y1_), (x0_, y1_)), ((x0_, y1_), (x0_, y0_))):
+                out.append((min(a_[0], c_[0]) - w, min(a_[1], c_[1]) - w, max(a_[0], c_[0]) + w, max(a_[1], c_[1]) + w))
+        else:
+            out.append(_box(g))
+    return out
+
+
+def polar_mark(ref, pad, sign, obst, ln=PM_L):
+    """Значок sign ("+" / "-") у пада pad детали ref: ближайшее свободное место снаружи
+    пада - по оси детали за падом, потом сбоку. Возвращает габарит или None."""
+    fp = b.fps[ref]
+    p = [q for q in fp.Pads() if q.GetNumber() == pad][0]
+    px, py = tomm(p.GetPosition().x), tomm(p.GetPosition().y)
+    cx, cy = tomm(fp.GetPosition().x), tomm(fp.GetPosition().y)
+    pb = _box(p)
+    hx, hy = (pb[2] - pb[0]) / 2, (pb[3] - pb[1]) / 2
+    ux, uy = px - cx, py - cy
+    if abs(ux) >= abs(uy):
+        ax, ay, ha, hp = (1.0 if ux >= 0 else -1.0), 0.0, hx, hy
+    else:
+        ax, ay, ha, hp = 0.0, (1.0 if uy >= 0 else -1.0), hy, hx
+    bx_, by_ = -ay, ax                       # поперёк оси
+    r = ln / 2 + PM_W / 2
+    cands = []
+    for k in range(14):
+        d = 0.15 * k
+        cands.append((px + ax * (ha + 0.2 + r + d), py + ay * (ha + 0.2 + r + d)))
+        for s_ in (1, -1):
+            for t_ in (0.0, 0.5 * ha, ha + r):
+                cands.append((px + bx_ * s_ * (hp + 0.2 + r + d) + ax * t_,
+                              py + by_ * s_ * (hp + 0.2 + r + d) + ay * t_))
+        # по диагонали наружу от центра детали (у мелких корпусов с четырьмя выводами)
+        _sx, _sy = (1 if ux >= 0 else -1), (1 if uy >= 0 else -1)
+        cands.append((px + _sx * (hx + 0.15 + r + d), py + _sy * (hy + 0.15 + r + d)))
+    for mx, my in cands:
+        box = (mx - r, my - r, mx + r, my + r)
+        if box[0] < X0 + 0.5 or box[2] > X1 - 0.5 or box[1] < Y0 + 0.5 or box[3] > Y1 - 0.5:
+            continue
+        if any(_hit(box, o, m) for o, m in obst):
+            continue
+        # значок должен быть ближе к своему паду, чем к другим падам детали - иначе путает
+        # и вообще ближе всех падов платы (не читался как чужой), и не дальше ~1 мм от пада
+        _d = lambda q: math.hypot(tomm(q.GetPosition().x) - mx, tomm(q.GetPosition().y) - my)
+        if _d(p) > max(hx, hy) + r + 1.0:
+            continue
+        if any(_d(q) <= _d(p) + 0.1 for f in b.b.GetFootprints() for q in f.Pads() if q is not p
+               and not (f is fp and q.GetNumber() == pad)):
+            continue
+        segs = [((mx - ln / 2, my), (mx + ln / 2, my))]
+        if sign == "+":
+            segs.append(((mx, my - ln / 2), (mx, my + ln / 2)))
+        for (x0_, y0_), (x1_, y1_) in segs:
+            s = pcbnew.PCB_SHAPE(b.b)
+            s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            s.SetStart(pcbnew.VECTOR2I(mm(x0_), mm(y0_)))
+            s.SetEnd(pcbnew.VECTOR2I(mm(x1_), mm(y1_)))
+            s.SetWidth(mm(PM_W))
+            s.SetLayer(pcbnew.F_SilkS)
+            b.b.Add(s)
+        return box
+    return None
+
+
+_pm_obst = [(o, 0.15) for kind, o in OBST if kind == "pad"] + \
+           [(o, 0.1) for kind, o in OBST if kind == "text"] + [(o, 0.1) for o in _silk_boxes()]
+for _fp in b.b.GetFootprints():                       # видимые обозначения после place_ref
+    if _fp.Reference().IsVisible():
+        _pm_obst.append((_box(_fp.Reference()), 0.1))
+for _ref, (_pp, _mp) in sorted(POLAR.items()):
+    for _pad, _sg in ((_pp, "+"), (_mp, "-")):
+        if _pad is None:
+            continue
+        _bx = polar_mark(_ref, _pad, _sg, _pm_obst)
+        if _bx is None:                               # тесно - значок поменьше (0.5 мм)
+            _bx = polar_mark(_ref, _pad, _sg, _pm_obst, ln=0.5)
+        if _bx is None:
+            print("  %s: нет места для значка \"%s\"" % (_ref, _sg))
+        else:
+            _pm_obst.append((_bx, 0.1))
+
 # пад 3 микрофона - только своей дорожкой: к нему у отверстия заливка подходит одной
 # перемычкой, и DRC считает такое тепловое соединение неполным
 for _m in ("MK1", "MK2"):
